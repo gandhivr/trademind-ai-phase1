@@ -3,6 +3,7 @@ AI Service Orchestration Layer for TradeMind AI Phase 5.
 Connects FastAPI route handlers, database persistence, Redis caching,
 MarketDataService candle ingestion, and the Quantitative AI Engine.
 """
+import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
 import json
@@ -48,6 +49,10 @@ from app.ai_engine import (
 from app.ai_engine.config import PredictionStatus, HORIZON_DAYS
 
 logger = logging.getLogger(__name__)
+
+# One model fit at a time (small free-tier CPU/RAM) and a cache that matches daily-bar data.
+_ANALYSIS_LOCK = asyncio.Lock()
+ANALYSIS_CACHE_TTL_SECONDS = 900
 
 POPULAR_UNIVERSE = [
     ("NSE", "RELIANCE"),
@@ -169,16 +174,21 @@ class AIService:
                 "explainability": None,
             }
 
-        # 2. Fetch historical candles (220 days for 200 SMA support)
-        df, data_status = await self._fetch_candle_dataframe(ex, sym, interval="1d", days=220)
+        # 2. Fetch ~2.5 years of daily candles. A longer history gives the models many more
+        # labelled training samples (220 days left under 150 after indicator warm-up).
+        df, data_status = await self._fetch_candle_dataframe(ex, sym, interval="1d", days=900)
 
-        # 3. Run Quantitative AI Pipeline
-        analysis = AIPredictionService.analyze_stock(
-            symbol=sym,
-            exchange=ex,
-            candles_df=df,
-            horizon=horizon,
-        )
+        # 3. Run Quantitative AI Pipeline.
+        # CPU-heavy (scikit-learn): run it off the event loop, one at a time. Running it inline
+        # froze the whole server, so health checks timed out and the host kept restarting it.
+        async with _ANALYSIS_LOCK:
+            analysis = await asyncio.to_thread(
+                AIPredictionService.analyze_stock,
+                symbol=sym,
+                exchange=ex,
+                candles_df=df,
+                horizon=horizon,
+            )
         analysis["data_status"] = data_status
         if data_status == "DEMO":
             analysis["message"] = "Notice: Analysis based on synthetic demo candles. Live broker exchange connection required for genuine feed."
@@ -244,7 +254,7 @@ class AIService:
 
         # Cache result for 60 seconds
         try:
-            await cache_service.set(cache_key, json.dumps(analysis, default=str), 60)
+            await cache_service.set(cache_key, json.dumps(analysis, default=str), ANALYSIS_CACHE_TTL_SECONDS)
         except Exception:
             pass
 
