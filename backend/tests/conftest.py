@@ -1,4 +1,5 @@
 import asyncio
+import os
 from typing import AsyncGenerator
 import pytest
 import pytest_asyncio
@@ -27,14 +28,25 @@ def _isolate_live_prices():
     live_price_agent.reset()
     price_book.clear()
 
+# Optional: run the suite against a real database (e.g. Postgres, as used in production) with
+#   TEST_DATABASE_URL=postgresql://user@host:5432/empty_test_db pytest
+# The database must be empty and disposable: every test creates and drops all tables.
+_TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+
+
 # In-memory async SQLite engine fixture created per test loop to prevent cross-loop deadlocks
 @pytest_asyncio.fixture(scope="function")
 async def db_session() -> AsyncGenerator[AsyncSession, None]:
-    engine = create_async_engine(
-        "sqlite+aiosqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
+    if _TEST_DATABASE_URL:
+        from app.core.config import _normalize_postgres_url
+
+        engine = create_async_engine(_normalize_postgres_url(_TEST_DATABASE_URL, "asyncpg"))
+    else:
+        engine = create_async_engine(
+            "sqlite+aiosqlite:///:memory:",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 

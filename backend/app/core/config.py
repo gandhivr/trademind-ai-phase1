@@ -1,9 +1,30 @@
 from typing import List, Optional, Union
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pydantic import AnyHttpUrl, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Publicly known development key (it is in the source code). Never valid outside dev/test.
 _DEV_SECRET_KEY = "trademind-ai-super-secret-development-jwt-key-replace-in-production-2026"
+
+
+def _normalize_postgres_url(url: str, driver: str) -> str:
+    """Turn a plain postgres:// URL (as given by Render, Neon, Heroku...) into a SQLAlchemy URL.
+
+    driver is "asyncpg" for the async engine or "psycopg2" for the sync engine.
+    asyncpg does not understand libpq's ``sslmode`` parameter, so it is mapped to ``ssl``.
+    Non-Postgres URLs (e.g. SQLite) and URLs that already name a driver are returned unchanged
+    apart from the asyncpg ``sslmode`` fix.
+    """
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            url = f"postgresql+{driver}://" + url[len(prefix):]
+            break
+    if url.startswith("postgresql+asyncpg://"):
+        parts = urlsplit(url)
+        query = [("ssl", v) if k == "sslmode" else (k, v) for k, v in parse_qsl(parts.query)]
+        query = [(k, v) for k, v in query if k != "channel_binding"]
+        url = urlunsplit(parts._replace(query=urlencode(query)))
+    return url
 
 
 class Settings(BaseSettings):
@@ -29,6 +50,16 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = "sqlite+aiosqlite:///./trademind.db"
     DATABASE_SYNC_URL: str = "sqlite:///./trademind.db"
+
+    @field_validator("DATABASE_URL", mode="after")
+    @classmethod
+    def _async_db_driver(cls, v: str) -> str:
+        return _normalize_postgres_url(v, "asyncpg")
+
+    @field_validator("DATABASE_SYNC_URL", mode="after")
+    @classmethod
+    def _sync_db_driver(cls, v: str) -> str:
+        return _normalize_postgres_url(v, "psycopg2")
 
     # Redis Cache & Token Revocation
     REDIS_URL: str = "redis://localhost:6379/0"

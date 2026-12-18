@@ -42,12 +42,15 @@ ENV PATH="/home/appuser/.local/bin:$PATH" \
 COPY --chown=appuser:appuser app/ ./app/
 COPY --chown=appuser:appuser alembic/ ./alembic/
 COPY --chown=appuser:appuser alembic.ini .
+# Offline fallback copies of the NSE/BSE security master lists
+COPY --chown=appuser:appuser data/ ./data/
 
 USER appuser
 
+# Hosts such as Render inject PORT; default to 8000 for local docker / docker-compose.
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8000/health || exit 1
+    CMD curl -f http://localhost:${PORT:-8000}/health || exit 1
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
