@@ -67,6 +67,9 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
+    # Vercel production + git-branch/preview URLs of this project, e.g.
+    # trademind-ai-git-main-vrajs-projects-4c0b8d47.vercel.app
+    allow_origin_regex=r"^https://trademind-ai[a-z0-9-]*\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

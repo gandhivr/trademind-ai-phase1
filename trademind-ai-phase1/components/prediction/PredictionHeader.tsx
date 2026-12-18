@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 interface PredictionHeaderProps {
   stock: Stock;
   prediction: PredictionData;
+  /** True only when the forecast comes from real model output (not demo data). */
+  isRealForecast?: boolean;
   onStockChange: (stock: Stock) => void;
   onHorizonChange: (horizon: PredictionHorizon) => void;
 }
@@ -24,6 +26,7 @@ interface PredictionHeaderProps {
 export function PredictionHeader({
   stock,
   prediction,
+  isRealForecast = false,
   onStockChange,
   onHorizonChange,
 }: PredictionHeaderProps) {
@@ -126,6 +129,8 @@ export function PredictionHeader({
                 <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
                   {currentExchange} · {stock.sector}
                 </span>
+                {isRealForecast && (
+                  <>
                 <Badge
                   variant={isBull ? "bullish" : isBear ? "bearish" : "neutral"}
                   size="md"
@@ -145,6 +150,8 @@ export function PredictionHeader({
                 >
                   {prediction.riskClassification} Risk
                 </Badge>
+                  </>
+                )}
               </div>
               <span className="text-xs text-slate-400 mt-0.5 block">{stock.name}</span>
             </div>
@@ -189,6 +196,8 @@ export function PredictionHeader({
 
           {/* Model Confidence & Version */}
           <div className="flex items-center gap-3 text-xs font-mono flex-wrap">
+            {isRealForecast && (
+              <>
             <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#070D18] border border-slate-800">
               <span className="text-slate-400">AI Confidence:</span>
               <strong className="text-emerald-400 font-bold">{prediction.confidenceScore}%</strong>
@@ -200,6 +209,8 @@ export function PredictionHeader({
                 {prediction.modelVersion}
               </span>
             </div>
+              </>
+            )}
           </div>
         </div>
       </div>

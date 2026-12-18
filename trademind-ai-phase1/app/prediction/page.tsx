@@ -161,6 +161,7 @@ export default function PredictionStudioPage() {
       <PredictionHeader
         stock={selectedStock}
         prediction={prediction}
+        isRealForecast={hasRealForecast}
         onStockChange={(stock: Stock) => setSelectedStock(stock)}
         onHorizonChange={(h: PredictionHorizon) => setHorizon(h)}
       />
