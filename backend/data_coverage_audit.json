@@ -1,0 +1,405 @@
+{
+  "audit_timestamp": "2026-11-18T17:02:08.991278",
+  "total_stocks_in_master": 15691,
+  "stocks_by_exchange": {
+    "BSE": 13055,
+    "NSE": 2636
+  },
+  "total_candles_stored": 12244,
+  "earliest_candle_date": "2023-11-20 09:15:00.000000",
+  "latest_candle_date": "2026-11-18 15:32:48.368027",
+  "candle_meta": [
+    {
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": 0
+    },
+    {
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": 1
+    }
+  ],
+  "threshold_summary": {
+    "gte_35_candles": 19,
+    "gte_60_candles": 19,
+    "gte_120_candles": 19,
+    "gte_200_candles": 19
+  },
+  "coverage_classification": {
+    "FULL_HISTORY_count": 19,
+    "PARTIAL_HISTORY_count": 2,
+    "INSUFFICIENT_DATA_count": 15670
+  },
+  "duplicate_candles_count": 0,
+  "logged_gaps_count": 0,
+  "gaps_by_status": {},
+  "sample_gaps": [],
+  "covered_instruments": [
+    {
+      "symbol": "500253",
+      "exchange": "BSE",
+      "bse_scrip_code": "500253",
+      "company_name": "LIC HOUSING FINANCE",
+      "candle_count": 848,
+      "min_timestamp": "2023-11-20 15:32:48.368027",
+      "max_timestamp": "2026-11-18 15:32:48.368027",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "TATAMOTORS",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "Tata Motors Ltd",
+      "candle_count": 783,
+      "min_timestamp": "2023-11-20 15:32:35.206062",
+      "max_timestamp": "2026-11-18 15:32:35.206062",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "AXISBANK",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "Axis Bank Limited",
+      "candle_count": 740,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "BHARTIARTL",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "Bharti Airtel Limited",
+      "candle_count": 740,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "HDFCBANK",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "HDFC Bank Limited",
+      "candle_count": 740,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "ICICIBANK",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "ICICI Bank Limited",
+      "candle_count": 740,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "INFY",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "Infosys Limited",
+      "candle_count": 740,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "ITC",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "ITC Limited",
+      "candle_count": 740,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "KOTAKBANK",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "Kotak Mahindra Bank Limited",
+      "candle_count": 740,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "LT",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "Larsen & Toubro Limited",
+      "candle_count": 740,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "SBIN",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "State Bank of India",
+      "candle_count": 740,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "TCS",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "Tata Consultancy Services Limited",
+      "candle_count": 740,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "NIFTY 50",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": null,
+      "candle_count": 739,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "SENSEX",
+      "exchange": "BSE",
+      "bse_scrip_code": null,
+      "company_name": null,
+      "candle_count": 737,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "TCS",
+      "exchange": "BSE",
+      "bse_scrip_code": null,
+      "company_name": null,
+      "candle_count": 737,
+      "min_timestamp": "2023-11-20 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "COCHINSHIP",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "Cochin Shipyard Limited",
+      "candle_count": 248,
+      "min_timestamp": "2025-11-17 09:15:00.000000",
+      "max_timestamp": "2026-11-17 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": false,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "HINDALCO",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "Hindalco Industries Limited",
+      "candle_count": 248,
+      "min_timestamp": "2025-11-17 09:15:00.000000",
+      "max_timestamp": "2026-11-17 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": false,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "RELIANCE",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "Reliance Industries Limited",
+      "candle_count": 248,
+      "min_timestamp": "2025-11-18 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": false,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "SAKAR",
+      "exchange": "NSE",
+      "bse_scrip_code": null,
+      "company_name": "Sakar Healthcare Limited",
+      "candle_count": 248,
+      "min_timestamp": "2025-11-17 09:15:00.000000",
+      "max_timestamp": "2026-11-17 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": false,
+      "category": "FULL_HISTORY"
+    },
+    {
+      "symbol": "INFY",
+      "exchange": "BSE",
+      "bse_scrip_code": null,
+      "company_name": null,
+      "candle_count": 4,
+      "min_timestamp": "2026-11-13 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "PARTIAL_HISTORY"
+    },
+    {
+      "symbol": "RELIANCE",
+      "exchange": "BSE",
+      "bse_scrip_code": null,
+      "company_name": null,
+      "candle_count": 4,
+      "min_timestamp": "2026-11-13 09:15:00.000000",
+      "max_timestamp": "2026-11-18 09:15:00.000000",
+      "provider": "LIVE_EXCHANGE",
+      "data_status": "HISTORICAL",
+      "is_adjusted": true,
+      "category": "PARTIAL_HISTORY"
+    }
+  ],
+  "sample_insufficient_instruments": [
+    {
+      "symbol": "1070",
+      "exchange": "BSE",
+      "bse_scrip_code": "1070",
+      "name": "BSE INDEX ALLCAP"
+    },
+    {
+      "symbol": "1071",
+      "exchange": "BSE",
+      "bse_scrip_code": "1071",
+      "name": "BSE INDEX AUTO"
+    },
+    {
+      "symbol": "1072",
+      "exchange": "BSE",
+      "bse_scrip_code": "1072",
+      "name": "BSE INDEX BANKEX"
+    },
+    {
+      "symbol": "1073",
+      "exchange": "BSE",
+      "bse_scrip_code": "1073",
+      "name": "BSE INDEX BASMTR"
+    },
+    {
+      "symbol": "1074",
+      "exchange": "BSE",
+      "bse_scrip_code": "1074",
+      "name": "BSE INDEX BHRT22"
+    },
+    {
+      "symbol": "1075",
+      "exchange": "BSE",
+      "bse_scrip_code": "1075",
+      "name": "BSE INDEX BSE CD"
+    },
+    {
+      "symbol": "1076",
+      "exchange": "BSE",
+      "bse_scrip_code": "1076",
+      "name": "BSE INDEX BSE CG"
+    },
+    {
+      "symbol": "1077",
+      "exchange": "BSE",
+      "bse_scrip_code": "1077",
+      "name": "BSE INDEX BSE HC"
+    },
+    {
+      "symbol": "1078",
+      "exchange": "BSE",
+      "bse_scrip_code": "1078",
+      "name": "BSE INDEX BSE IT"
+    },
+    {
+      "symbol": "1079",
+      "exchange": "BSE",
+      "bse_scrip_code": "1079",
+      "name": "BSE INDEX BSE100"
+    },
+    {
+      "symbol": "1080",
+      "exchange": "BSE",
+      "bse_scrip_code": "1080",
+      "name": "BSE INDEX BSE200"
+    },
+    {
+      "symbol": "1081",
+      "exchange": "BSE",
+      "bse_scrip_code": "1081",
+      "name": "BSE INDEX BSE500"
+    },
+    {
+      "symbol": "1082",
+      "exchange": "BSE",
+      "bse_scrip_code": "1082",
+      "name": "BSE INDEX BSEDSI"
+    },
+    {
+      "symbol": "1083",
+      "exchange": "BSE",
+      "bse_scrip_code": "1083",
+      "name": "BSE INDEX BSEEVI"
+    },
+    {
+      "symbol": "1084",
+      "exchange": "BSE",
+      "bse_scrip_code": "1084",
+      "name": "BSE INDEX BSEFMC"
+    }
+  ]
+}
