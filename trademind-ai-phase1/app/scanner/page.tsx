@@ -11,13 +11,13 @@ export default function IntradayScannerPage() {
       <div>
         <div className="flex items-center gap-2 text-xs font-mono text-amber-400 uppercase tracking-widest mb-1">
           <Zap size={14} />
-          <span>REAL-TIME PATTERN DISCOVERY</span>
+          <span>AI SETUP DISCOVERY</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
-          Intraday Opportunity Scanner
+          Opportunity Scanner
         </h1>
         <p className="text-xs sm:text-sm text-slate-400 mt-1">
-          Detect momentum bursts, institutional order volume, moving average crossovers, and high relative volume across Indian equities.
+          Setups found by real indicators (RSI, EMA crosses, volume, resistance) on daily candles, with the AI model signal and its confidence. Covers the 20 most-traded large caps.
         </p>
       </div>
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { mockStocks } from "@/lib/mock-stocks-data";
 import { StockTable } from "@/components/common/StockTable";
 import { SlidersHorizontal, Search, Filter, RefreshCw, Loader2 } from "lucide-react";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { getStocksList, withoutPrice } from "@/services/stockService";
 import { Stock } from "@/types/stock";
 import { useLivePrices } from "@/lib/useLivePrices";
+import { useMarketSignals } from "@/lib/useMarketSignals";
 
 export default function StockScreenerPage() {
   const [sectorFilter, setSectorFilter] = useState("all");
@@ -50,8 +51,30 @@ export default function StockScreenerPage() {
   // Results carry genuine API prices; the Live Price Agent keeps them ticking.
   const { stocks: liveStocks } = useLivePrices(stocks, { trustInitialPrices: true });
 
-  const filtered = liveStocks.filter((s) => {
-    if (signalFilter !== "all" && !s.signal.toLowerCase().includes(signalFilter.toLowerCase())) return false;
+  // Real model signals (cached, instant). Stocks the model has not analysed show "-" instead of a placeholder.
+  const { signals } = useMarketSignals("5d");
+  const signalBySymbol = useMemo(() => new Map(signals.map((sg) => [`${sg.exchange}:${sg.symbol}`, sg])), [signals]);
+  const withSignals = useMemo(
+    () =>
+      liveStocks.map((s) => {
+        const sg = signalBySymbol.get(`${s.exchange}:${s.symbol}`);
+        if (!sg) return { ...s, hasModelSignal: false, targetPrice: 0 };
+        return {
+          ...s,
+          hasModelSignal: true,
+          signal: sg.signal,
+          risk: sg.risk_level === "HIGH" ? ("High" as const) : sg.risk_level === "LOW" ? ("Low" as const) : ("Medium" as const),
+          targetPrice: sg.target_1 ?? 0,
+        };
+      }),
+    [liveStocks, signalBySymbol]
+  );
+
+  const filtered = withSignals.filter((s) => {
+    if (signalFilter !== "all") {
+      if (s.hasModelSignal === false) return false;
+      if (!s.signal.toLowerCase().includes(signalFilter.toLowerCase())) return false;
+    }
     return true;
   });
 
@@ -124,7 +147,7 @@ export default function StockScreenerPage() {
           <span className="text-xs font-mono text-slate-400">
             Matching Instruments: <strong className="text-slate-200">{filtered.length}</strong>
           </span>
-          <span className="text-[11px] font-mono text-blue-400">NSE / BSE Database</span>
+          <span className="text-[11px] font-mono text-blue-400">AI signals: {signals.length} stocks analysed (others show "-")</span>
         </div>
 
         <StockTable stocks={filtered} />

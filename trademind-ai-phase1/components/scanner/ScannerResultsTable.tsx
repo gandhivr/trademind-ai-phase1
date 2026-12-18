@@ -4,63 +4,81 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Zap, Sparkles, ArrowUpRight, ArrowDownRight, Filter, ExternalLink, RefreshCw } from "lucide-react";
 import { ScannerResult, ScannerCategory } from "@/types/scanner";
-import { mockScannerResults } from "@/lib/mock-stocks-data";
+import { useMarketSignals } from "@/lib/useMarketSignals";
 import { useMarketStore } from "@/store/useMarketStore";
 import { Badge } from "@/components/common/Badge";
 import { formatINR, formatPrice, formatPercent } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { quoteKey, useLiveQuotes } from "@/lib/livePriceAgent";
 
-const SCANNER_KEYS = mockScannerResults.map((r) => quoteKey("NSE", r.symbol));
+function timeAgoFrom(iso?: string | null): string {
+  if (!iso) return "-";
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso.endsWith("Z") ? iso : iso + "Z").getTime()) / 60000));
+  if (!Number.isFinite(mins)) return "-";
+  return mins < 60 ? `${mins}m ago` : `${Math.round(mins / 60)}h ago`;
+}
 
 export function ScannerResultsTable() {
   const [selectedFilter, setSelectedFilter] = useState<ScannerCategory>("all");
-  const [isScanning, setIsScanning] = useState(false);
   const { setSelectedStockBySymbol } = useMarketStore();
+  const { signals, universeSize, loading, failed, refresh } = useMarketSignals("5d");
+  const [isScanning, setIsScanning] = useState(false);
 
-  const filterTabs: { id: ScannerCategory; label: string; count?: number }[] = [
-    { id: "all", label: "All Real-Time Signals", count: mockScannerResults.length },
-    { id: "breakout", label: "Multi-Day Breakout", count: 2 },
-    { id: "volume_surge", label: "Volume Surge (>2x)", count: 3 },
-    { id: "rsi_momentum", label: "RSI Momentum", count: 3 },
-    { id: "vwap_cross", label: "VWAP Crossover", count: 4 },
-    { id: "ema_cross", label: "EMA Golden Cross", count: 2 },
-    { id: "high_rvol", label: "High RVOL", count: 3 },
-    { id: "bullish_setups", label: "Bullish Setups", count: 5 },
-    { id: "bearish_setups", label: "Bearish Breakdowns", count: 1 },
-  ];
-
-  // Prices come from the Live Price Agent - the sample list's built-in prices were being shown
-  // as real "LTP"s. No live quote => N/A.
-  const quotes = useLiveQuotes(SCANNER_KEYS);
+  // Live quotes only supply the current price/change; the setups themselves come from the real model.
+  const quotes = useLiveQuotes(signals.map((r) => quoteKey("NSE", r.symbol)));
   const liveResults: ScannerResult[] = useMemo(
     () =>
-      mockScannerResults.map((item) => {
-        const q = quotes[quoteKey("NSE", item.symbol)];
-        const ltp = q && q.data_status !== "UNAVAILABLE" ? Number(q.last_price) : 0;
-        if (!(ltp > 0)) return { ...item, ltp: 0, changePercent: 0, isPositive: true };
-        const pct = Number(q!.change_percent ?? 0);
-        return { ...item, ltp, changePercent: pct, isPositive: pct >= 0 };
-      }),
-    [quotes]
+      signals
+        .filter((sg) => sg.setups.length > 0)
+        .map((sg) => {
+          const q = quotes[quoteKey("NSE", sg.symbol)];
+          const liveLtp = q && q.data_status !== "UNAVAILABLE" ? Number(q.last_price) : 0;
+          const pct = liveLtp > 0 ? Number(q!.change_percent ?? 0) : 0;
+          return {
+            symbol: sg.symbol,
+            name: `${sg.confidence}% model confidence`,
+            sector: "-",
+            ltp: liveLtp > 0 ? liveLtp : sg.price ?? 0,
+            changePercent: pct,
+            isPositive: pct >= 0,
+            volume: "-",
+            rvol: sg.rvol ?? 0,
+            signal: sg.signal,
+            matchedFilters: sg.setups,
+            risk: sg.risk_level === "HIGH" ? "High" : sg.risk_level === "LOW" ? "Low" : "Medium",
+            timeAgo: timeAgoFrom(sg.as_of),
+          } as ScannerResult;
+        }),
+    [signals, quotes]
   );
+
+  const count = (fn: (r: ScannerResult) => boolean) => liveResults.filter(fn).length;
+  const filterTabs: { id: ScannerCategory; label: string; count?: number }[] = [
+    { id: "all", label: "All Setups", count: liveResults.length },
+    { id: "breakout", label: "Near Resistance", count: count((r) => r.matchedFilters.some((f) => f.includes("Resistance"))) },
+    { id: "volume_surge", label: "Volume Surge (>1.5x)", count: count((r) => r.matchedFilters.some((f) => f.includes("Volume Surge"))) },
+    { id: "rsi_momentum", label: "RSI Momentum", count: count((r) => r.matchedFilters.some((f) => f.includes("RSI"))) },
+    { id: "ema_cross", label: "EMA / Golden Cross", count: count((r) => r.matchedFilters.some((f) => f.includes("Cross") && !f.includes("Death"))) },
+    { id: "bullish_setups", label: "Bullish Signal", count: count((r) => r.signal.includes("Buy")) },
+    { id: "bearish_setups", label: "Bearish / Breakdown", count: count((r) => r.signal.includes("Sell") || r.matchedFilters.some((f) => f.includes("Bearish") || f.includes("Death"))) },
+  ];
 
   const filteredResults = liveResults.filter((item) => {
     if (selectedFilter === "all") return true;
-    if (selectedFilter === "breakout") return item.matchedFilters.some((f) => f.includes("Breakout"));
+    if (selectedFilter === "breakout") return item.matchedFilters.some((f) => f.includes("Resistance"));
     if (selectedFilter === "volume_surge") return item.matchedFilters.some((f) => f.includes("Volume Surge"));
     if (selectedFilter === "rsi_momentum") return item.matchedFilters.some((f) => f.includes("RSI"));
-    if (selectedFilter === "vwap_cross") return item.matchedFilters.some((f) => f.includes("VWAP"));
-    if (selectedFilter === "ema_cross") return item.matchedFilters.some((f) => f.includes("EMA"));
-    if (selectedFilter === "high_rvol") return item.rvol >= 1.8;
+    if (selectedFilter === "ema_cross") return item.matchedFilters.some((f) => f.includes("Cross") && !f.includes("Death"));
     if (selectedFilter === "bullish_setups") return item.signal.includes("Buy");
-    if (selectedFilter === "bearish_setups") return item.signal.includes("Sell");
+    if (selectedFilter === "bearish_setups")
+      return item.signal.includes("Sell") || item.matchedFilters.some((f) => f.includes("Bearish") || f.includes("Death"));
     return true;
   });
 
-  function triggerRefresh() {
+  async function triggerRefresh() {
     setIsScanning(true);
-    setTimeout(() => setIsScanning(false), 800);
+    await refresh();
+    setIsScanning(false);
   }
 
   return (
@@ -72,9 +90,9 @@ export function ScannerResultsTable() {
             <Zap size={16} />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-100">Algorithmic Intraday Scanner</h3>
+            <h3 className="text-sm font-bold text-slate-100">AI Setup Scanner</h3>
             <span className="text-[10px] text-slate-400 font-mono">
-              High-Frequency Rule & Pattern Matching Engine
+              Real indicators from daily candles + model signal
             </span>
           </div>
         </div>
@@ -82,7 +100,7 @@ export function ScannerResultsTable() {
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 text-[11px] font-mono text-emerald-400 px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>STREAMING (5s)</span>
+            <span>DAILY DATA · REFRESHED ~HOURLY</span>
           </div>
 
           <button
@@ -90,7 +108,7 @@ export function ScannerResultsTable() {
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 text-xs font-medium transition-colors"
           >
             <RefreshCw size={13} className={isScanning ? "animate-spin" : ""} />
-            <span>Re-Scan Universe</span>
+            <span>Refresh</span>
           </button>
         </div>
       </div>
@@ -130,13 +148,13 @@ export function ScannerResultsTable() {
             <thead>
               <tr className="border-b border-slate-800/80 bg-[#060A14] text-[11px] font-semibold tracking-wider text-slate-400 uppercase font-mono">
                 <th className="py-3 px-4">Stock</th>
-                <th className="py-3 px-4 text-right">LTP (₹)</th>
+                <th className="py-3 px-4 text-right">Price (₹)</th>
                 <th className="py-3 px-4 text-right">Change</th>
                 <th className="py-3 px-4 text-right">RVOL</th>
                 <th className="py-3 px-4">Matched Scanning Criteria</th>
                 <th className="py-3 px-4 text-center">AI Signal</th>
                 <th className="py-3 px-4 text-center">Risk</th>
-                <th className="py-3 px-4 text-right">Detected</th>
+                <th className="py-3 px-4 text-right">Analysed</th>
                 <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
@@ -144,7 +162,7 @@ export function ScannerResultsTable() {
               {filteredResults.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-8 text-center text-slate-500 font-mono text-xs">
-                    No stocks matching filter criteria in current scanning cycle.
+                    {loading ? "Loading real model signals..." : failed ? "Backend is waking up or offline. Try Refresh in a minute." : signals.length === 0 ? `No analyses are ready yet (0 of ${universeSize} stocks warmed). They appear as the server computes them - try again in a few minutes.` : "No stocks match this filter right now."}
                   </td>
                 </tr>
               ) : (

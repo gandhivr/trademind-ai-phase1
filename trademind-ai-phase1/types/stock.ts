@@ -40,6 +40,8 @@ export interface Stock {
   signal: "Strong Buy" | "Buy" | "Neutral" | "Sell" | "Strong Sell";
   risk: "Low" | "Medium" | "High";
   targetPrice: number;
+  /** false = the AI model has not analysed this stock, so signal/risk/target are placeholders and must not be shown. */
+  hasModelSignal?: boolean;
   sparkline: number[];
 }
 

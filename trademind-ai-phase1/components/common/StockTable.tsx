@@ -106,17 +106,25 @@ export function StockTable({ stocks, showAction = true, className }: StockTableP
 
                 {/* AI Signal */}
                 <td className="py-3 px-4 text-center">
+                  {stock.hasModelSignal === false ? (
+                    <span className="text-[11px] font-mono text-slate-500" title="The AI model has not analysed this stock yet">-</span>
+                  ) : (
                   <Badge variant={signalVariant} size="sm">
                     <Sparkles size={10} />
                     <span>{stock.signal}</span>
                   </Badge>
+                  )}
                 </td>
 
                 {/* Risk */}
                 <td className="py-3 px-4 text-center">
-                  <Badge variant={riskVariant} size="sm">
-                    {stock.risk} Risk
-                  </Badge>
+                  {stock.hasModelSignal === false ? (
+                    <span className="text-[11px] font-mono text-slate-500">-</span>
+                  ) : (
+                    <Badge variant={riskVariant} size="sm">
+                      {stock.risk} Risk
+                    </Badge>
+                  )}
                 </td>
 
                 {/* Target & Upside */}

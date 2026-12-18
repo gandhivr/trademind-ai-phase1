@@ -483,3 +483,40 @@ export async function getDataCoverage(): Promise<any | null> {
     return null;
   }
 }
+
+export interface MarketSignal {
+  symbol: string;
+  exchange: string;
+  price: number | null;
+  direction: "UP" | "DOWN" | "SIDEWAYS";
+  confidence: number; // percent
+  signal: "Strong Buy" | "Buy" | "Neutral" | "Sell" | "Strong Sell";
+  reliability: "HIGH" | "MEDIUM" | "LOW";
+  reliability_status?: string | null;
+  horizon: string;
+  expected_change_percent?: number | null;
+  target_range?: { low: number; high: number } | null;
+  rsi: number | null;
+  rvol: number | null;
+  adx: number | null;
+  setups: string[];
+  risk_level?: "LOW" | "MEDIUM" | "HIGH" | null;
+  stop_loss?: number | null;
+  target_1?: number | null;
+  target_2?: number | null;
+  risk_reward?: number | null;
+  atr_percent?: number | null;
+  as_of?: string | null;
+}
+
+/** Real model signals for the warmed stock universe (served from the backend cache, instant). */
+export async function getMarketSignals(horizon = "5d"): Promise<{ signals: MarketSignal[]; universe_size: number } | null> {
+  try {
+    const res = await fetch(`${API_BASE}/ai/market-signals?horizon=${horizon}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (err) {
+    console.debug("Failed to fetch market signals", err);
+    return null;
+  }
+}
