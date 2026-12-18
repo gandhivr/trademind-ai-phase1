@@ -7,9 +7,18 @@ Scanner, Swing). Stocks that are not warmed yet are simply left out - nothing is
 from __future__ import annotations
 
 import json
+import logging
+import time
 from typing import Any, Dict, List, Optional
 
+import httpx
+
 from app.core.redis import cache_service
+
+logger = logging.getLogger(__name__)
+
+SNAPSHOT_URL = "https://raw.githubusercontent.com/gandhivr/trademind-ai-phase1/signals-data/signals.json"
+_SNAP: Dict[str, Any] = {"ts": 0.0, "data": {}, "generated_at": None}
 
 
 def _num(v: Any) -> Optional[float]:
@@ -104,3 +113,61 @@ async def get_cached_signals(universe, horizon: str = "5d") -> List[Dict[str, An
         except Exception:
             continue
     return out
+
+
+async def _load_snapshot() -> Dict[str, Dict[str, Any]]:
+    """Daily signals for every NSE stock (and BSE twins), published by the GitHub Action."""
+    now = time.time()
+    if not _SNAP["data"] or now - _SNAP["ts"] > 3 * 3600:
+        try:
+            async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+                r = await client.get(SNAPSHOT_URL)
+            if r.status_code == 200:
+                j = r.json()
+                _SNAP["data"] = j.get("signals", {})
+                _SNAP["generated_at"] = j.get("generated_at")
+                _SNAP["ts"] = now
+            else:
+                _SNAP["ts"] = now - 3 * 3600 + 600  # retry in 10 min
+        except Exception as exc:
+            logger.info("Signals snapshot fetch failed: %s", exc)
+            _SNAP["ts"] = now - 3 * 3600 + 600
+    return _SNAP["data"]
+
+
+async def query_signals(
+    universe,
+    horizon: str = "5d",
+    symbols: Optional[List[str]] = None,
+    exchange: Optional[str] = None,
+    direction: Optional[str] = None,
+    min_confidence: int = 0,
+    setup: Optional[str] = None,
+    sort: str = "confidence",
+    limit: int = 60,
+) -> Dict[str, Any]:
+    """Merge the daily all-stock snapshot with fresher live analyses and filter/sort/limit server-side."""
+    merged: Dict[str, Dict[str, Any]] = {}
+    if horizon == "5d":
+        merged.update(await _load_snapshot())
+    for sig in await get_cached_signals(universe, horizon):  # fresher where available
+        merged[f"{sig['exchange']}:{sig['symbol']}"] = sig
+
+    rows = list(merged.values())
+    total = len(rows)
+    if symbols:
+        wanted = {x.upper() for x in symbols}
+        rows = [r for r in rows if (r.get("symbol") or "").upper() in wanted]
+    if exchange:
+        rows = [r for r in rows if (r.get("exchange") or "").upper() == exchange.upper()]
+    if direction:
+        rows = [r for r in rows if r.get("direction") == direction.upper()]
+    if min_confidence:
+        rows = [r for r in rows if (r.get("confidence") or 0) >= min_confidence]
+    if setup:
+        rows = [r for r in rows if any(setup.lower() in t.lower() for t in r.get("setups", []))]
+    if sort == "rvol":
+        rows.sort(key=lambda r: r.get("rvol") or 0, reverse=True)
+    else:
+        rows.sort(key=lambda r: r.get("confidence") or 0, reverse=True)
+    return {"total_analysed": total, "matches": len(rows), "signals": rows[: max(1, min(limit, 500))], "snapshot_generated_at": _SNAP["generated_at"]}

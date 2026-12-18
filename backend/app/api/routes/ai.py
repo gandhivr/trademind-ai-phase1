@@ -166,18 +166,29 @@ async def get_stock_indicators(
 
 
 @router.get("/market-signals")
-async def get_market_signals(horizon: str = Query("5d", pattern="^(1d|5d|10d|20d)$")):
-    """Instant feed of real model signals for the warmed stock universe (cached analyses only)."""
+async def get_market_signals(
+    horizon: str = Query("5d", pattern="^(1d|5d|10d|20d)$"),
+    symbols: Optional[str] = Query(None, description="Comma-separated symbols to look up"),
+    exchange: Optional[str] = Query(None, pattern="^(NSE|BSE)$"),
+    direction: Optional[str] = Query(None, pattern="^(UP|DOWN|SIDEWAYS)$"),
+    min_confidence: int = Query(0, ge=0, le=100),
+    setup: Optional[str] = Query(None, max_length=40),
+    sort: str = Query("confidence", pattern="^(confidence|rvol)$"),
+    limit: int = Query(60, ge=1, le=500),
+):
+    """Real model signals for every analysed stock (daily all-stock snapshot + fresher live analyses)."""
     from app.services.analysis_warmer import WARM_UNIVERSE
-    from app.services.market_signals import get_cached_signals
+    from app.services.market_signals import query_signals
 
-    signals = await get_cached_signals(WARM_UNIVERSE, horizon)
+    syms = [x.strip() for x in symbols.split(",") if x.strip()][:200] if symbols else None
+    res = await query_signals(WARM_UNIVERSE, horizon, syms, exchange, direction, min_confidence, setup, sort, limit)
     return {
-        "count": len(signals),
-        "universe_size": len(WARM_UNIVERSE),
+        "count": res["matches"],
+        "total_analysed": res["total_analysed"],
+        "universe_size": res["total_analysed"],
         "horizon": horizon,
-        "signals": signals,
-        "note": "Only stocks whose analysis is currently warm are listed; the rest appear as the background job reaches them.",
+        "signals": res["signals"],
+        "snapshot_generated_at": res["snapshot_generated_at"],
         "timestamp": datetime.utcnow().isoformat(),
     }
 
