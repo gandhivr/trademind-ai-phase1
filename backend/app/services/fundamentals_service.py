@@ -121,6 +121,32 @@ def parse_summary(payload: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+SNAPSHOT_URL = "https://raw.githubusercontent.com/gandhivr/trademind-ai-phase1/fundamentals-data/fundamentals.json"
+_SNAPSHOT: Dict[str, Any] = {"ts": 0.0, "data": None}
+
+
+async def _snapshot_lookup(sym: str) -> Optional[Dict[str, Any]]:
+    """Daily snapshot published by the GitHub Action (Yahoo blocks Render's IP)."""
+    now = time.time()
+    if _SNAPSHOT["data"] is None or now - _SNAPSHOT["ts"] > 6 * 3600:
+        try:
+            async with httpx.AsyncClient(timeout=10, follow_redirects=True) as client:
+                r = await client.get(SNAPSHOT_URL)
+            if r.status_code == 200:
+                _SNAPSHOT["data"] = r.json()
+                _SNAPSHOT["ts"] = now
+        except Exception as exc:
+            logger.info("Fundamentals snapshot fetch failed: %s", exc)
+            _SNAPSHOT["ts"] = now - 5.5 * 3600  # retry in ~30 min
+    snap = _SNAPSHOT["data"] or {}
+    item = (snap.get("stocks") or {}).get(sym)
+    if item and item.get("status") == "AVAILABLE":
+        out = dict(item)
+        out["as_of"] = snap.get("generated_at")
+        return out
+    return None
+
+
 async def get_fundamentals(exchange: str, symbol: str) -> Dict[str, Any]:
     ex, sym = exchange.upper(), symbol.upper()
     key = f"fundamentals:{ex}:{sym}"
@@ -130,6 +156,15 @@ async def get_fundamentals(exchange: str, symbol: str) -> Dict[str, Any]:
             return json.loads(cached)
         except Exception:
             pass
+
+    snap = await _snapshot_lookup(sym)
+    if snap:
+        snap.update({"symbol": sym, "exchange": ex, "source": "Yahoo Finance (daily snapshot)", "reason": "snapshot"})
+        try:
+            await cache_service.set(key, json.dumps(snap), CACHE_TTL_SECONDS)
+        except Exception:
+            pass
+        return snap
 
     data: Dict[str, Any] = {"status": "UNAVAILABLE"}
     reason = "unknown"

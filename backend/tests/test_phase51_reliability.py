@@ -130,7 +130,7 @@ class TestStackingConsensusModel:
 
     def test_oof_fitting_and_calibration(self, synthetic_dataset):
         X, y = synthetic_dataset
-        model = StackingConsensusModel(horizon="5d")
+        model = StackingConsensusModel(horizon="5d", blend_mode=False)
         model.fit_out_of_fold(X, y, n_splits=3)
 
         assert model.is_fitted
