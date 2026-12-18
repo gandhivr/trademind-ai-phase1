@@ -52,7 +52,8 @@ logger = logging.getLogger(__name__)
 
 # One model fit at a time (small free-tier CPU/RAM) and a cache that matches daily-bar data.
 _ANALYSIS_LOCK = asyncio.Lock()
-ANALYSIS_CACHE_TTL_SECONDS = 900
+ANALYSIS_CACHE_TTL_SECONDS = 3600  # daily-candle analysis only changes once a day
+_BENCHMARK_CACHE: Dict[str, Any] = {}
 
 POPULAR_UNIVERSE = [
     ("NSE", "RELIANCE"),
@@ -130,6 +131,23 @@ class AIService:
         df = df.sort_values(by="timestamp").reset_index(drop=True)
         return df, candles_resp.data_status
 
+    async def _get_benchmark_df(self) -> Optional[pd.DataFrame]:
+        """NIFTY 50 daily candles (cached 6 h) so features can include relative strength / market trend."""
+        import time as _time
+
+        hit = _BENCHMARK_CACHE.get("nifty")
+        if hit and _time.time() - hit[0] < 6 * 3600:
+            return hit[1]
+        try:
+            df, _ = await self._fetch_candle_dataframe("NSE", "NIFTY 50", interval="1d", days=900)
+        except Exception as exc:
+            logger.info("Benchmark fetch failed: %s", exc)
+            return None
+        if df is None or df.empty or len(df) < 60:
+            return None
+        _BENCHMARK_CACHE["nifty"] = (_time.time(), df)
+        return df
+
     async def get_stock_analysis(
         self,
         exchange: str,
@@ -181,6 +199,7 @@ class AIService:
         # 3. Run Quantitative AI Pipeline.
         # CPU-heavy (scikit-learn): run it off the event loop, one at a time. Running it inline
         # froze the whole server, so health checks timed out and the host kept restarting it.
+        benchmark_df = await self._get_benchmark_df()
         async with _ANALYSIS_LOCK:
             analysis = await asyncio.to_thread(
                 AIPredictionService.analyze_stock,
@@ -188,6 +207,7 @@ class AIService:
                 exchange=ex,
                 candles_df=df,
                 horizon=horizon,
+                benchmark_df=benchmark_df,
             )
         analysis["data_status"] = data_status
         if data_status == "DEMO":

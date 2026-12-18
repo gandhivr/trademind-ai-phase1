@@ -10,6 +10,7 @@ from app.models.base import Base
 
 
 from app.services.alert_scheduler import alert_scheduler
+from app.services.analysis_warmer import analysis_warmer
 from app.services.market_data.live_price_agent import live_price_agent
 
 
@@ -34,8 +35,12 @@ async def lifespan(app: FastAPI):
     # Live Price Agent: one shared, validated, market-aware price sweep for the whole app
     await live_price_agent.start()
 
+    # Pre-compute forecasts for popular stocks so pages open instantly
+    await analysis_warmer.start()
+
     yield
 
+    await analysis_warmer.stop()
     await live_price_agent.stop()
 
     # Stop background alert evaluation worker

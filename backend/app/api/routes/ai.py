@@ -460,8 +460,10 @@ async def get_models_comparison(
             detail=f"Insufficient candles for {symbol} to run multi-model evaluation.",
         )
 
+    benchmark_df = await service._get_benchmark_df()
+
     def _evaluate():
-        X = extract_features(df)
+        X = extract_features(df, benchmark_df=benchmark_df)
         ret_series, y = create_target_labels(df, horizon=horizon)
         clean_mask = ~y.isna()
         X_clean = X.loc[clean_mask].reset_index(drop=True)

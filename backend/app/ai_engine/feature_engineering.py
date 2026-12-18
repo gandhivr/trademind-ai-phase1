@@ -130,10 +130,14 @@ def extract_features(
     # 7. Benchmark Relative Strength (NIFTY 50)
     if benchmark_df is not None and not benchmark_df.empty and len(benchmark_df) >= 10:
         try:
-            bench_close = benchmark_df["close"]
-            bench_ret_5d = bench_close.pct_change(5)
-            # Reindex or align if necessary
-            aligned_bench = bench_ret_5d.reindex(features.index, method="ffill").fillna(0.0)
+            # Align by calendar date (never by row position): the stock and the index can have
+            # different lengths/holidays. Uses only benchmark data up to each stock date.
+            bench_ret_5d = benchmark_df.assign(_d=pd.to_datetime(benchmark_df["timestamp"]).dt.normalize()) \
+                .drop_duplicates("_d").set_index("_d")["close"].astype(float).pct_change(5)
+            stock_dates = pd.to_datetime(df["timestamp"]).dt.normalize()
+            aligned_bench = pd.Series(
+                bench_ret_5d.reindex(stock_dates.values, method="ffill").values, index=features.index
+            ).fillna(0.0)
             features["rel_strength_nifty_5d"] = features["return_5d"] - aligned_bench
         except Exception:
             features["rel_strength_nifty_5d"] = features["return_5d"]
