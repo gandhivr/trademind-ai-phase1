@@ -115,6 +115,25 @@ async def get_cached_signals(universe, horizon: str = "5d") -> List[Dict[str, An
     return out
 
 
+def _add_bse_code_aliases(data: Dict[str, Dict[str, Any]]) -> None:
+    """The app's BSE symbols are scrip codes (500002), the snapshot is keyed by Security Id (ABB)."""
+    import csv
+    import os
+
+    path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data", "bse_security_master.csv"))
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as fh:
+            for row in csv.DictReader(fh):
+                sid, code = (row.get("Security Id") or "").strip(), (row.get("Security Code") or "").strip()
+                sig = data.get(f"BSE:{sid}")
+                if sig and code:
+                    alias = dict(sig)
+                    alias["symbol"] = code
+                    data[f"BSE:{code}"] = alias
+    except Exception as exc:  # pragma: no cover
+        logger.info("BSE alias load failed: %s", exc)
+
+
 async def _load_snapshot() -> Dict[str, Dict[str, Any]]:
     """Daily signals for every NSE stock (and BSE twins), published by the GitHub Action."""
     now = time.time()
@@ -124,7 +143,9 @@ async def _load_snapshot() -> Dict[str, Dict[str, Any]]:
                 r = await client.get(SNAPSHOT_URL)
             if r.status_code == 200:
                 j = r.json()
-                _SNAP["data"] = j.get("signals", {})
+                data = j.get("signals", {})
+                _add_bse_code_aliases(data)
+                _SNAP["data"] = data
                 _SNAP["generated_at"] = j.get("generated_at")
                 _SNAP["ts"] = now
             else:
