@@ -1,0 +1,23 @@
+name: Keep backend awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # Render free plan sleeps after 15 min idle
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping backend health endpoint
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -m 60 -w "%{http_code}" https://trademind-api-cudq.onrender.com/health || echo 000)
+            echo "attempt $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          exit 0
