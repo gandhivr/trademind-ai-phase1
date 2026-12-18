@@ -29,6 +29,7 @@ _session_lock = asyncio.Lock()
 _crumb: Optional[str] = None
 _cookies: Optional[httpx.Cookies] = None
 _crumb_at: float = 0.0
+_last_crumb_debug: str = ""
 
 
 def _raw(node: Any) -> Optional[float]:
@@ -46,14 +47,22 @@ async def _ensure_crumb(client: httpx.AsyncClient, force: bool = False) -> Optio
         if not force and _crumb and _cookies is not None and time.time() - _crumb_at < 3600:
             client.cookies = _cookies
             return _crumb
-        try:
-            await client.get("https://fc.yahoo.com", headers=HEADERS)  # sets the session cookie (404 is fine)
-            r = await client.get("https://query1.finance.yahoo.com/v1/test/getcrumb", headers=HEADERS)
-            if r.status_code == 200 and r.text and "<" not in r.text and len(r.text) < 64:
-                _crumb, _cookies, _crumb_at = r.text.strip(), client.cookies, time.time()
-                return _crumb
-        except Exception as exc:
-            logger.info("Yahoo crumb fetch failed: %s", exc)
+        global _last_crumb_debug
+        steps = []
+        # Try a few known ways to obtain a session cookie + crumb (Yahoo changes these often).
+        for cookie_url in ("https://fc.yahoo.com", "https://finance.yahoo.com/quote/TCS.NS", "https://www.yahoo.com"):
+            for crumb_host in ("query1", "query2"):
+                try:
+                    cr = await client.get(cookie_url, headers=HEADERS)
+                    r = await client.get(f"https://{crumb_host}.finance.yahoo.com/v1/test/getcrumb", headers=HEADERS)
+                    steps.append(f"{cookie_url.split('//')[1][:18]}:{cr.status_code}/{crumb_host}:{r.status_code}")
+                    if r.status_code == 200 and r.text and "<" not in r.text and len(r.text) < 64:
+                        _crumb, _cookies, _crumb_at = r.text.strip(), client.cookies, time.time()
+                        _last_crumb_debug = ";".join(steps)
+                        return _crumb
+                except Exception as exc:
+                    steps.append(f"{cookie_url.split('//')[1][:18]}:err_{type(exc).__name__}")
+        _last_crumb_debug = ";".join(steps)
         return None
 
 
@@ -129,7 +138,7 @@ async def get_fundamentals(exchange: str, symbol: str) -> Dict[str, Any]:
             for attempt in (0, 1):
                 crumb = await _ensure_crumb(client, force=attempt == 1)
                 if not crumb:
-                    reason = "crumb_unavailable"
+                    reason = f"crumb_unavailable [{_last_crumb_debug}]"
                     continue
                 url = (
                     f"https://query1.finance.yahoo.com/v10/finance/quoteSummary/{_ticker(ex, sym)}"
