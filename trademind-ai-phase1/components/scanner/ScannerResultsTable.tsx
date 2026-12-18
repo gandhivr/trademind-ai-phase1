@@ -21,7 +21,7 @@ function timeAgoFrom(iso?: string | null): string {
 export function ScannerResultsTable() {
   const [selectedFilter, setSelectedFilter] = useState<ScannerCategory>("all");
   const { setSelectedStockBySymbol } = useMarketStore();
-  const { signals, universeSize, loading, failed, refresh } = useMarketSignals("5d");
+  const { signals, loading, failed, refresh } = useMarketSignals({ withSetup: true, limit: 200 });
   const [isScanning, setIsScanning] = useState(false);
 
   // Live quotes only supply the current price/change; the setups themselves come from the real model.
@@ -162,7 +162,7 @@ export function ScannerResultsTable() {
               {filteredResults.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-8 text-center text-slate-500 font-mono text-xs">
-                    {loading ? "Loading real model signals..." : failed ? "Backend is waking up or offline. Try Refresh in a minute." : signals.length === 0 ? `No analyses are ready yet (0 of ${universeSize} stocks warmed). They appear as the server computes them - try again in a few minutes.` : "No stocks match this filter right now."}
+                    {loading ? "Loading real model signals..." : failed ? "Backend is waking up or offline. Try Refresh in a minute." : signals.length === 0 ? `No analyses are ready yet. They appear as the daily job and server finish - try again in a few minutes.` : "No stocks match this filter right now."}
                   </td>
                 </tr>
               ) : (

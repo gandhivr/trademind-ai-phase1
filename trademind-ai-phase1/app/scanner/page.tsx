@@ -17,7 +17,7 @@ export default function IntradayScannerPage() {
           Opportunity Scanner
         </h1>
         <p className="text-xs sm:text-sm text-slate-400 mt-1">
-          Setups found by real indicators (RSI, EMA crosses, volume, resistance) on daily candles, with the AI model signal and its confidence. Covers the 20 most-traded large caps.
+          Setups found by real indicators (RSI, EMA crosses, volume, resistance) on daily candles, with the AI model signal and its confidence. Covers every NSE stock the model has analysed (about 2,000+), strongest first.
         </p>
       </div>
 

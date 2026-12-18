@@ -10,7 +10,7 @@ import { formatPrice } from "@/lib/formatters";
 import { quoteKey, useLiveQuotes } from "@/lib/livePriceAgent";
 
 export default function SwingTradingPage() {
-  const { signals, universeSize, loading, failed } = useMarketSignals("5d");
+  const { signals, universeSize, loading, failed } = useMarketSignals({ direction: "UP", minConfidence: 45, limit: 60 });
   const { setSelectedStockBySymbol } = useMarketStore();
 
   // Swing candidates: the model leans UP with at least moderate confidence. Nothing here is invented.
@@ -48,7 +48,7 @@ export default function SwingTradingPage() {
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Swing Trading Studio</h1>
         <p className="text-xs sm:text-sm text-slate-400 mt-1">
-          Stocks where the AI model currently leans up over the next 5 trading days, with its own stop-loss and target levels.
+          Stocks (out of every analysed NSE/BSE name) where the AI model leans up over the next 5 trading days with 45%+ confidence, strongest first, with its own stop-loss and target levels.
         </p>
       </div>
 
@@ -87,8 +87,8 @@ export default function SwingTradingPage() {
             : failed
             ? "Backend is waking up or offline. Reload in a minute."
             : signals.length === 0
-            ? `No analyses are ready yet (0 of ${universeSize} stocks warmed). They appear as the server computes them - try again in a few minutes.`
-            : `No stock currently passes the swing filter (model leans UP with 45%+ confidence). ${signals.length} of ${universeSize} stocks analysed. Waiting is a valid decision.`}
+            ? `No analyses are ready yet. They appear as the daily job and server finish - try again in a few minutes.`
+            : `No stock currently passes the swing filter (model leans UP with 45%+ confidence). Waiting is a valid decision.`}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

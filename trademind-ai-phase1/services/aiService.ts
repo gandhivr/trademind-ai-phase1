@@ -509,10 +509,28 @@ export interface MarketSignal {
   as_of?: string | null;
 }
 
-/** Real model signals for the warmed stock universe (served from the backend cache, instant). */
-export async function getMarketSignals(horizon = "5d"): Promise<{ signals: MarketSignal[]; universe_size: number } | null> {
+export interface SignalQuery {
+  horizon?: string;
+  symbols?: string[];
+  direction?: "UP" | "DOWN" | "SIDEWAYS";
+  minConfidence?: number;
+  withSetup?: boolean;
+  sort?: "confidence" | "rvol";
+  limit?: number;
+}
+
+/** Real model signals for every analysed stock (filtering/sorting happens on the server). */
+export async function getMarketSignals(
+  q: SignalQuery = {}
+): Promise<{ signals: MarketSignal[]; universe_size: number; count: number } | null> {
   try {
-    const res = await fetch(`${API_BASE}/ai/market-signals?horizon=${horizon}`, { cache: "no-store" });
+    const p = new URLSearchParams({ horizon: q.horizon ?? "5d", limit: String(q.limit ?? 60) });
+    if (q.symbols?.length) p.set("symbols", q.symbols.slice(0, 200).join(","));
+    if (q.direction) p.set("direction", q.direction);
+    if (q.minConfidence) p.set("min_confidence", String(q.minConfidence));
+    if (q.withSetup) p.set("with_setup", "true");
+    if (q.sort) p.set("sort", q.sort);
+    const res = await fetch(`${API_BASE}/ai/market-signals?${p.toString()}`, { cache: "no-store" });
     if (!res.ok) return null;
     return await res.json();
   } catch (err) {

@@ -145,6 +145,7 @@ async def query_signals(
     setup: Optional[str] = None,
     sort: str = "confidence",
     limit: int = 60,
+    with_setup: bool = False,
 ) -> Dict[str, Any]:
     """Merge the daily all-stock snapshot with fresher live analyses and filter/sort/limit server-side."""
     merged: Dict[str, Dict[str, Any]] = {}
@@ -164,6 +165,8 @@ async def query_signals(
         rows = [r for r in rows if r.get("direction") == direction.upper()]
     if min_confidence:
         rows = [r for r in rows if (r.get("confidence") or 0) >= min_confidence]
+    if with_setup:
+        rows = [r for r in rows if r.get("setups")]
     if setup:
         rows = [r for r in rows if any(setup.lower() in t.lower() for t in r.get("setups", []))]
     if sort == "rvol":

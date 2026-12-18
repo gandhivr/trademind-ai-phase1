@@ -52,7 +52,8 @@ export default function StockScreenerPage() {
   const { stocks: liveStocks } = useLivePrices(stocks, { trustInitialPrices: true });
 
   // Real model signals (cached, instant). Stocks the model has not analysed show "-" instead of a placeholder.
-  const { signals } = useMarketSignals("5d");
+  const visibleSymbols = useMemo(() => liveStocks.map((x) => x.symbol), [liveStocks]);
+  const { signals } = useMarketSignals({ symbols: visibleSymbols, limit: 200 });
   const signalBySymbol = useMemo(() => new Map(signals.map((sg) => [`${sg.exchange}:${sg.symbol}`, sg])), [signals]);
   const withSignals = useMemo(
     () =>
@@ -147,7 +148,7 @@ export default function StockScreenerPage() {
           <span className="text-xs font-mono text-slate-400">
             Matching Instruments: <strong className="text-slate-200">{filtered.length}</strong>
           </span>
-          <span className="text-[11px] font-mono text-blue-400">AI signals: {signals.length} stocks analysed (others show "-")</span>
+          <span className="text-[11px] font-mono text-blue-400">AI signals for {signals.length} of {liveStocks.length} shown (others show "-")</span>
         </div>
 
         <StockTable stocks={filtered} />
