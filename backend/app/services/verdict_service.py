@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai_engine.backtesting.engine import BacktestEngine
 from app.ai_engine.verdict_engine import build_verdict
 from app.core.redis import cache_service
+from app.services.fundamentals_service import get_fundamentals
 from app.models.stock import Stock
 from app.services.ai_service import AIService
 from app.services.market_data.calendar import IST
@@ -86,6 +87,7 @@ class VerdictService:
 
         # News is network-only (no DB) -> fetch concurrently with the DB-bound steps.
         news_task = asyncio.create_task(NewsService.get_stock_news(sym, company_name))
+        fund_task = asyncio.create_task(get_fundamentals(ex, sym))
 
         quote_resp = await self.market.get_quote(ex, sym)
         quote = quote_resp.model_dump(mode="json") if quote_resp else None
@@ -107,6 +109,12 @@ class VerdictService:
             logger.info("News unavailable for verdict %s: %s", sym, e)
             news = None
 
+        try:
+            fundamentals = await asyncio.wait_for(fund_task, timeout=15)
+        except Exception as e:
+            logger.info("Fundamentals unavailable for verdict %s: %s", sym, e)
+            fundamentals = None
+
         result = build_verdict(
             symbol=sym,
             exchange=ex,
@@ -118,7 +126,9 @@ class VerdictService:
             news=news,
             market_regime=regime,
             horizon=horizon,
+            fundamentals=fundamentals,
         )
+        result["fundamentals"] = fundamentals
         result["data_sources"] = {
             "price": (quote or {}).get("data_status", "UNAVAILABLE"),
             "price_provider": (quote or {}).get("provider"),
@@ -127,6 +137,7 @@ class VerdictService:
             "ai_analysis": (analysis or {}).get("status"),
             "news": (news or {}).get("status", "UNAVAILABLE"),
             "market_regime": "AVAILABLE" if regime else "UNAVAILABLE",
+            "fundamentals": (fundamentals or {}).get("status", "UNAVAILABLE"),
         }
         if backtest and backtest.get("success"):
             result["backtest_summary"] = {

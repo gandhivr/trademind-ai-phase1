@@ -230,7 +230,7 @@ export type VerdictLabel = "STRONG_BUY" | "BUY" | "HOLD" | "SELL" | "STRONG_SELL
 export type Stance = "BULLISH" | "BEARISH" | "NEUTRAL" | "UNAVAILABLE";
 
 export interface VerdictComponent {
-  key: "ai_model" | "technical" | "price_history" | "news" | "backtest" | "market";
+  key: "ai_model" | "technical" | "price_history" | "news" | "backtest" | "market" | "fundamentals";
   label: string;
   available: boolean;
   score: number | null;

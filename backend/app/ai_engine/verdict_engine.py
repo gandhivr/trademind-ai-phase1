@@ -9,6 +9,7 @@ Combines the outputs of every existing engine into ONE explainable verdict per s
                            over the last year, and whether it is positioned LONG right now
     5. News Sentiment    - recency-weighted sentiment of real recent headlines
     6. Market Regime     - NIFTY 50 trend / volatility backdrop
+    7. Fundamentals      - valuation, profitability, growth, leverage, analyst consensus
 
 This module does NOT modify any core model, indicator or backtest logic: it only reads
 their results. It is a pure function (no I/O) so it is fully unit-testable.
@@ -30,12 +31,13 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 COMPONENT_WEIGHTS: Dict[str, float] = {
-    "ai_model": 0.25,
-    "technical": 0.25,
-    "price_history": 0.15,
-    "news": 0.15,
-    "backtest": 0.10,
-    "market": 0.10,
+    "ai_model": 0.18,
+    "technical": 0.20,
+    "price_history": 0.12,
+    "news": 0.12,
+    "backtest": 0.08,
+    "market": 0.08,
+    "fundamentals": 0.22,  # valuation, quality, growth, analyst consensus
 }
 
 COMPONENT_LABELS: Dict[str, str] = {
@@ -45,6 +47,7 @@ COMPONENT_LABELS: Dict[str, str] = {
     "news": "News Sentiment",
     "backtest": "Strategy Backtest Track Record",
     "market": "Market Regime (NIFTY 50)",
+    "fundamentals": "Fundamentals & Analyst View",
 }
 
 VERDICT_THRESHOLDS = [  # (min score, verdict) - deliberately conservative
@@ -330,6 +333,66 @@ def score_market(regime: Optional[Dict[str, Any]]) -> ComponentResult:
                                     "volatility_state": vol_state})
 
 
+def score_fundamentals(f: Optional[Dict[str, Any]]) -> ComponentResult:
+    """Analyst-style read of valuation, quality, growth, leverage and consensus. Missing data is skipped."""
+    if not f or f.get("status") != "AVAILABLE":
+        return ComponentResult("fundamentals", None, 0.0, "Fundamentals feed unavailable.")
+
+    parts: List[tuple] = []  # (score, label)
+    signals: List[str] = []
+
+    def add(score: float, text: str) -> None:
+        parts.append(score)
+        signals.append(text)
+
+    pe = f.get("pe_trailing") or f.get("pe_forward")
+    if pe is not None:
+        if pe <= 0:
+            add(-60, f"Negative earnings (P/E {pe:.1f})")
+        elif pe < 12:
+            add(55, f"Cheap valuation (P/E {pe:.1f})")
+        elif pe < 25:
+            add(15, f"Reasonable valuation (P/E {pe:.1f})")
+        elif pe < 40:
+            add(-25, f"Rich valuation (P/E {pe:.1f})")
+        else:
+            add(-55, f"Very expensive (P/E {pe:.1f})")
+    roe = f.get("return_on_equity")
+    if roe is not None:
+        add(_clamp((roe * 100 - 10) * 5, -60, 70), f"Return on equity {roe * 100:.1f}%")
+    margin = f.get("profit_margin")
+    if margin is not None:
+        add(_clamp((margin * 100 - 8) * 4, -60, 60), f"Net profit margin {margin * 100:.1f}%")
+    growth = f.get("earnings_growth") if f.get("earnings_growth") is not None else f.get("revenue_growth")
+    if growth is not None:
+        add(_clamp(growth * 100 * 2.5, -70, 70), f"Growth {growth * 100:+.1f}% year over year")
+    de = f.get("debt_to_equity")
+    if de is not None:  # Yahoo reports percent, e.g. 45 = 0.45x
+        add(55 if de < 30 else 20 if de < 80 else -20 if de < 150 else -55, f"Debt-to-equity {de:.0f}%")
+    mean = f.get("analyst_rating_mean")
+    n_an = f.get("analyst_count") or 0
+    if mean is not None and n_an >= 3:
+        add(_clamp((3.0 - mean) * 50, -100, 100), f"Analyst consensus {str(f.get('analyst_rating_key') or '').replace('_', ' ')} ({n_an:.0f} analysts)")
+    up = f.get("analyst_target_upside_pct")
+    if up is not None and n_an >= 3:
+        add(_clamp(up * 2.5, -70, 70), f"Analyst target implies {up:+.1f}% from price")
+
+    if not parts:
+        return ComponentResult("fundamentals", None, 0.0, "Fundamentals data incomplete.")
+    score = sum(parts) / len(parts)
+    conf = min(0.85, 0.25 + 0.08 * len(parts))
+    summary = f"{len(parts)} fundamental checks; average analyst-style score {score:+.0f}."
+    if f.get("next_earnings_date"):
+        summary += f" Next earnings: {f['next_earnings_date']}."
+    return ComponentResult("fundamentals", _clamp(score), conf, summary,
+                           details={k: f.get(k) for k in (
+                               "pe_trailing", "pe_forward", "price_to_book", "return_on_equity", "profit_margin",
+                               "revenue_growth", "earnings_growth", "debt_to_equity", "analyst_rating_mean",
+                               "analyst_count", "analyst_target_mean", "analyst_target_upside_pct",
+                               "next_earnings_date", "market_cap")},
+                           signals=signals[:5])
+
+
 # --------------------------------------------------------------------------- aggregation
 def _verdict_from_score(score: float) -> str:
     for threshold, label in VERDICT_THRESHOLDS:
@@ -350,6 +413,7 @@ def build_verdict(
     news: Optional[Dict[str, Any]],
     market_regime: Optional[Dict[str, Any]],
     horizon: str = "5d",
+    fundamentals: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     stats = compute_price_history_stats(history_df)
     components = [
@@ -359,6 +423,7 @@ def build_verdict(
         score_news(news),
         score_backtest(backtest),
         score_market(market_regime),
+        score_fundamentals(fundamentals),
     ]
 
     has_price = bool(quote and quote.get("last_price") and float(quote["last_price"]) > 0)

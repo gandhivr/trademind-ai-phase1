@@ -10,6 +10,7 @@ import {
   Gauge,
   History,
   Landmark,
+  Scale,
   Loader2,
   Newspaper,
   RefreshCw,
@@ -43,6 +44,7 @@ const COMPONENT_ICON: Record<VerdictComponent["key"], React.ElementType> = {
   news: Newspaper,
   backtest: Activity,
   market: Landmark,
+  fundamentals: Scale,
 };
 
 function ScoreBar({ score }: { score: number | null }) {
