@@ -125,7 +125,7 @@ SNAPSHOT_URL = "https://raw.githubusercontent.com/gandhivr/trademind-ai-phase1/f
 _SNAPSHOT: Dict[str, Any] = {"ts": 0.0, "data": None}
 
 
-async def _snapshot_lookup(sym: str) -> Optional[Dict[str, Any]]:
+async def _snapshot_lookup(ex: str, sym: str) -> Optional[Dict[str, Any]]:
     """Daily snapshot published by the GitHub Action (Yahoo blocks Render's IP)."""
     now = time.time()
     if _SNAPSHOT["data"] is None or now - _SNAPSHOT["ts"] > 6 * 3600:
@@ -139,7 +139,8 @@ async def _snapshot_lookup(sym: str) -> Optional[Dict[str, Any]]:
             logger.info("Fundamentals snapshot fetch failed: %s", exc)
             _SNAPSHOT["ts"] = now - 5.5 * 3600  # retry in ~30 min
     snap = _SNAPSHOT["data"] or {}
-    item = (snap.get("stocks") or {}).get(sym)
+    stocks = snap.get("stocks") or {}
+    item = stocks.get(f"{ex}:{sym}") or stocks.get(sym)
     if item and item.get("status") == "AVAILABLE":
         out = dict(item)
         out["as_of"] = snap.get("generated_at")
@@ -157,7 +158,7 @@ async def get_fundamentals(exchange: str, symbol: str) -> Dict[str, Any]:
         except Exception:
             pass
 
-    snap = await _snapshot_lookup(sym)
+    snap = await _snapshot_lookup(ex, sym)
     if snap:
         snap.update({"symbol": sym, "exchange": ex, "source": "Yahoo Finance (daily snapshot)", "reason": "snapshot"})
         try:

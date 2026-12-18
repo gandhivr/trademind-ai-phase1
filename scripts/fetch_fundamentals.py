@@ -1,4 +1,4 @@
-"""Fetch company fundamentals + analyst consensus for popular NSE stocks and write them to JSON.
+"""Fetch company fundamentals + analyst consensus for every NSE and BSE stock and write them to JSON.
 
 Runs on GitHub Actions (Yahoo Finance rejects the Render server's IP address). Every value is
 copied as received: missing stays null, nothing is estimated. Output format matches
@@ -9,22 +9,18 @@ import sys
 import time
 from datetime import datetime, timezone
 
-import yfinance as yf
-
-SYMBOLS = [
-    "COCHINSHIP", "RELIANCE", "TCS", "HDFCBANK", "INFY", "ICICIBANK", "BHARTIARTL", "SBIN",
-    "ITC", "LT", "HINDUNILVR", "KOTAKBANK", "AXISBANK", "MARUTI", "SUNPHARMA", "TITAN",
-    "BAJFINANCE", "ASIANPAINT", "WIPRO", "ONGC", "NTPC", "POWERGRID", "TATASTEEL", "HAL",
-    "BEL", "MAZDOCK", "TATAMOTORS", "ADANIENT", "ZOMATO", "HCLTECH",
-]
+try:
+    import yfinance as yf
+except ImportError:
+    yf = None
 
 
 def num(v):
     return float(v) if isinstance(v, (int, float)) and v == v and abs(v) != float("inf") else None
 
 
-def fetch(sym):
-    t = yf.Ticker(f"{sym}.NS")
+def fetch(ticker):
+    t = yf.Ticker(ticker)
     info = t.info or {}
     if not info or num(info.get("currentPrice") or info.get("regularMarketPrice")) is None and not info.get("trailingPE"):
         return None
@@ -65,28 +61,102 @@ def fetch(sym):
     }
 
 
-def main():
-    out, failed = {}, []
-    for sym in SYMBOLS:
-        try:
-            data = fetch(sym)
-        except Exception as exc:  # keep going
-            print(f"{sym}: error {type(exc).__name__}: {exc}")
-            data = None
+import csv
+import os
+
+NSE_CSV = "backend/data/nse_equity_master.csv"
+BSE_CSV = "backend/data/bse_security_master.csv"
+
+
+def build_targets():
+    """Unique Yahoo tickers to fetch + the map from (exchange, symbol) -> ticker.
+
+    A company listed on both exchanges (same ISIN) is fetched once, via NSE.
+    """
+    nse, nse_isin = {}, set()
+    with open(NSE_CSV, newline="", encoding="utf-8-sig") as fh:
+        for row in csv.DictReader(fh):
+            row = {k.strip(): (v or "").strip() for k, v in row.items()}
+            sym = row.get("SYMBOL")
+            if sym:
+                nse[sym] = f"{sym}.NS"
+                nse_isin.add(row.get("ISIN NUMBER"))
+    isin_to_nse = {}
+    with open(NSE_CSV, newline="", encoding="utf-8-sig") as fh:
+        for row in csv.DictReader(fh):
+            row = {k.strip(): (v or "").strip() for k, v in row.items()}
+            isin_to_nse[row.get("ISIN NUMBER")] = row.get("SYMBOL")
+    bse = {}
+    with open(BSE_CSV, newline="", encoding="utf-8-sig") as fh:
+        for row in csv.DictReader(fh):
+            if (row.get("Status") or "").strip().lower() != "active":
+                continue
+            if (row.get("Instrument") or "Equity").strip().lower() != "equity":
+                continue
+            sid, code, isin = row["Security Id"].strip(), row["Security Code"].strip(), (row.get("ISIN No") or "").strip()
+            if isin in isin_to_nse:
+                bse[sid] = f"{isin_to_nse[isin]}.NS"  # same company: reuse NSE data
+            else:
+                bse[sid] = f"{code}.BO"
+    return nse, bse
+
+
+def cmd_shard(i, n):
+    nse, bse = build_targets()
+    tickers = sorted(set(nse.values()) | set(bse.values()))
+    mine = tickers[i::n]
+    out, failed = {}, 0
+    for k, t in enumerate(mine):
+        data = None
+        for attempt in (0, 1):
+            try:
+                data = fetch(t)
+                break
+            except Exception as exc:
+                if attempt == 0:
+                    time.sleep(3)
+                else:
+                    print(f"{t}: error {type(exc).__name__}")
         if data:
-            out[sym] = data
-            print(f"{sym}: ok (PE {data['pe_trailing']}, ROE {data['return_on_equity']})")
+            out[t] = data
         else:
-            failed.append(sym)
-            print(f"{sym}: no data")
-        time.sleep(1.5)
-    payload = {"generated_at": datetime.now(timezone.utc).isoformat(), "source": "Yahoo Finance via yfinance", "stocks": out}
+            failed += 1
+        if k % 50 == 0:
+            print(f"shard {i}: {k}/{len(mine)} ok={len(out)} failed={failed}", flush=True)
+        time.sleep(0.4)
+    os.makedirs("parts", exist_ok=True)
+    with open(f"parts/part_{i}.json", "w") as fh:
+        json.dump(out, fh)
+    print(f"shard {i} done: {len(out)} ok, {failed} failed of {len(mine)}")
+
+
+def cmd_merge(parts_dir):
+    nse, bse = build_targets()
+    by_ticker = {}
+    for name in sorted(os.listdir(parts_dir)):
+        if name.endswith(".json"):
+            with open(os.path.join(parts_dir, name)) as fh:
+                by_ticker.update(json.load(fh))
+    stocks = {}
+    for sym, t in nse.items():
+        if t in by_ticker:
+            stocks[f"NSE:{sym}"] = by_ticker[t]
+    for sid, t in bse.items():
+        if t in by_ticker:
+            stocks[f"BSE:{sid}"] = by_ticker[t]
+    print(f"tickers fetched: {len(by_ticker)}; stock entries: {len(stocks)} (NSE {sum(k.startswith('NSE:') for k in stocks)}, BSE {sum(k.startswith('BSE:') for k in stocks)})")
+    if len(stocks) < 500:
+        sys.exit("too little data; refusing to overwrite the published file")
+    payload = {"generated_at": datetime.now(timezone.utc).isoformat(), "source": "Yahoo Finance via yfinance", "stocks": stocks}
     with open("fundamentals.json", "w") as fh:
-        json.dump(payload, fh, indent=1)
-    print(f"done: {len(out)} ok, {len(failed)} failed")
-    if len(out) == 0:
-        sys.exit(1)  # nothing fetched: do not overwrite good data
+        json.dump(payload, fh, separators=(",", ":"))
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1] == "shard":
+        cmd_shard(int(sys.argv[2]), int(sys.argv[3]))
+    elif sys.argv[1] == "merge":
+        cmd_merge(sys.argv[2])
+    elif sys.argv[1] == "count":
+        a, b = build_targets()
+        print(len(set(a.values()) | set(b.values())), len(a), len(b))

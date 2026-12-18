@@ -11,21 +11,49 @@ permissions:
 jobs:
   fetch:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install yfinance
-      - run: python scripts/fetch_fundamentals.py
-      # Publish to a separate branch so Vercel/Render production deploys are not triggered daily.
+      - run: python scripts/fetch_fundamentals.py shard ${{ matrix.shard }} 24
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.shard }}
+          path: parts/part_${{ matrix.shard }}.json
+
+  publish:
+    needs: fetch
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts_all
+          pattern: part-*
+          merge-multiple: true
+      - run: python scripts/fetch_fundamentals.py merge parts_all
+      # Separate branch so Vercel/Render production deploys are not triggered daily.
       - name: Publish to fundamentals-data branch
         run: |
           git config user.name "fundamentals-bot"
           git config user.email "fundamentals-bot@users.noreply.github.com"
+          cp fundamentals.json /tmp/fundamentals.json
           git checkout --orphan fundamentals-data
           git rm -rf --cached . >/dev/null 2>&1 || true
-          find . -mindepth 1 -maxdepth 1 ! -name fundamentals.json ! -name .git -exec rm -rf {} +
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp /tmp/fundamentals.json .
           git add fundamentals.json
           git commit -m "Fundamentals update $(date -u +%F)"
           git push --force origin fundamentals-data
