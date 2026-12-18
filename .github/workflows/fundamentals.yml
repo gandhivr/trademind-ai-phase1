@@ -1,0 +1,31 @@
+name: Update fundamentals data
+
+on:
+  schedule:
+    - cron: "30 1 * * 1-5"   # 07:00 IST on weekdays
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance
+      - run: python scripts/fetch_fundamentals.py
+      # Publish to a separate branch so Vercel/Render production deploys are not triggered daily.
+      - name: Publish to fundamentals-data branch
+        run: |
+          git config user.name "fundamentals-bot"
+          git config user.email "fundamentals-bot@users.noreply.github.com"
+          git checkout --orphan fundamentals-data
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name fundamentals.json ! -name .git -exec rm -rf {} +
+          git add fundamentals.json
+          git commit -m "Fundamentals update $(date -u +%F)"
+          git push --force origin fundamentals-data
