@@ -98,7 +98,7 @@ async def generic_exception_handler(request: Request, exc: Exception):
         content={
             "success": False,
             "message": "An internal server error occurred while processing the financial transaction.",
-            "detail": str(exc) if settings.DEBUG else type(exc).__name__,
+            "detail": str(exc) if settings.DEBUG else (type(exc).__name__ + ": " + str(exc)[:400] if type(exc).__name__ == "ValidationError" else type(exc).__name__),
         },
     )
 
