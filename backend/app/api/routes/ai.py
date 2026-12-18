@@ -543,3 +543,12 @@ async def get_models_comparison(
     except Exception:
         pass
     return response
+
+
+
+@router.get("/fundamentals/{exchange}/{symbol}")
+async def get_company_fundamentals(exchange: str, symbol: str):
+    """Valuation, quality, growth, leverage, analyst consensus and next earnings date (never estimated)."""
+    from app.services.fundamentals_service import get_fundamentals
+
+    return await get_fundamentals(exchange, symbol)

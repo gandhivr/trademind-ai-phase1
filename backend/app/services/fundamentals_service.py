@@ -123,11 +123,13 @@ async def get_fundamentals(exchange: str, symbol: str) -> Dict[str, Any]:
             pass
 
     data: Dict[str, Any] = {"status": "UNAVAILABLE"}
+    reason = "unknown"
     try:
         async with httpx.AsyncClient(timeout=12, follow_redirects=True) as client:
             for attempt in (0, 1):
                 crumb = await _ensure_crumb(client, force=attempt == 1)
                 if not crumb:
+                    reason = "crumb_unavailable"
                     continue
                 url = (
                     f"https://query1.finance.yahoo.com/v10/finance/quoteSummary/{_ticker(ex, sym)}"
@@ -136,13 +138,16 @@ async def get_fundamentals(exchange: str, symbol: str) -> Dict[str, Any]:
                 r = await client.get(url, headers=HEADERS)
                 if r.status_code == 200:
                     data = parse_summary(r.json())
+                    reason = "ok" if data["status"] == "AVAILABLE" else "no_data_for_symbol"
                     break
+                reason = f"http_{r.status_code}"
                 if r.status_code not in (401, 403):
                     break
     except Exception as exc:
+        reason = f"error_{type(exc).__name__}"
         logger.info("Fundamentals fetch failed for %s:%s: %s", ex, sym, exc)
 
-    data.update({"symbol": sym, "exchange": ex, "source": "Yahoo Finance"})
+    data.update({"symbol": sym, "exchange": ex, "source": "Yahoo Finance", "reason": reason})
     # Cache failures briefly so a blocked source is not hammered.
     try:
         await cache_service.set(key, json.dumps(data), CACHE_TTL_SECONDS if data["status"] == "AVAILABLE" else 600)
