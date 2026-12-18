@@ -484,7 +484,7 @@ async def get_models_comparison(
             RandomForestPredictionModel(horizon=horizon),
             GradientBoostingPredictionModel(horizon=horizon),
             TradeMindEnsembleModel(horizon=horizon),
-            StackingConsensusModel(horizon=horizon),
+            StackingConsensusModel(horizon=horizon, blend_mode=False),  # learned meta-learner, for comparison
         ]
 
         results = []

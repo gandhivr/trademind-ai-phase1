@@ -179,14 +179,14 @@ export function ModelValidationComparison({ exchange, symbol, horizon, predictio
       {/* Plain-language result: does the model beat a simple baseline on unseen data? */}
       {data?.models && data.models.length > 0 && (() => {
         const base = data.models.find((m) => m.model_name === 'NaiveBaseline' || m.model_name.toLowerCase().includes('naive'));
-        const main = data.models.find((m) => m.model_name === 'StackingConsensusModel');
+        const main = data.models.find((m) => m.model_name === 'TradeMindEnsemble');
         if (!base || !main || typeof base.brier_score !== 'number' || typeof main.brier_score !== 'number') return null;
         const better = main.brier_score < base.brier_score - 0.005;
         const accEdge = (main.accuracy - base.accuracy) * 100;
         return (
           <div className={`p-3 rounded-lg border text-xs leading-relaxed ${better ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200' : 'bg-amber-500/10 border-amber-500/25 text-amber-200'}`}>
             <strong>{better ? 'Model beats the simple baseline on unseen data.' : 'Model does NOT clearly beat the simple baseline on unseen data.'}</strong>{' '}
-            On {data.test_samples ?? data.sample_size} test days the main model scored Brier {main.brier_score.toFixed(3)} vs {base.brier_score.toFixed(3)} for the baseline, with accuracy {accEdge >= 0 ? '+' : ''}{accEdge.toFixed(1)} points {accEdge >= 0 ? 'above' : 'below'} it.
+            On {data.test_samples ?? data.sample_size} test days the forecast model (RF+GB+LR blend) scored Brier {main.brier_score.toFixed(3)} vs {base.brier_score.toFixed(3)} for the baseline, with accuracy {accEdge >= 0 ? '+' : ''}{accEdge.toFixed(1)} points {accEdge >= 0 ? 'above' : 'below'} it.
             {better ? ' This is one stock and one period, so it is not a guarantee.' : ' Treat this forecast as low value for this stock.'}
           </div>
         );
@@ -240,12 +240,12 @@ export function ModelValidationComparison({ exchange, symbol, horizon, predictio
                         <span>{m.model_name}</span>
                         {isStacking && (
                           <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono">
-                            PRIMARY META-LEARNER
+                            LEARNED META-LEARNER (TEST ONLY)
                           </span>
                         )}
                         {isEnsemble && (
                           <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-700 text-slate-300 font-mono">
-                            BASELINE ENSEMBLE
+                            USED FOR FORECAST (RF+GB+LR BLEND)
                           </span>
                         )}
                       </td>

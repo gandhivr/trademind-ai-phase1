@@ -80,13 +80,24 @@ class StackingConsensusModel(BaseAIModel):
     4. Computes model disagreement and flags LOW_RELIABILITY or MODEL_DISAGREEMENT fallback.
     """
 
-    def __init__(self, horizon: str = "5d") -> None:
+    # Fixed blend that validated best out-of-sample (same weights as TradeMindEnsembleModel).
+    BLEND_WEIGHTS = {"rf": 0.45, "gb": 0.40, "lr": 0.15}
+
+    def __init__(self, horizon: str = "5d", blend_mode: bool = True) -> None:
+        """
+        blend_mode=True (production default): predictions use the fixed RF/GB/LR blend. The
+        learned meta-learner overfits on a few hundred daily samples (it scored below a naive
+        baseline in out-of-sample tests), so it is only used when blend_mode=False.
+        Out-of-fold reliability metrics (Brier / ECE) are always computed for the mode in use.
+        """
         super().__init__(model_name="StackingConsensusModel", horizon=horizon)
+        self.blend_mode = blend_mode
         self.rf = RandomForestPredictionModel(horizon=horizon)
         self.gb = GradientBoostingPredictionModel(horizon=horizon)
         self.lr = LogisticRegressionModel(horizon=horizon)
         self.meta_learner = LogisticRegression(C=1.0, max_iter=200, random_state=42)
         self.is_meta_fitted: bool = False
+        self.oof_metrics_ready: bool = False
         self.oof_brier_score: float = 0.0
         self.oof_ece: float = 0.0
         self.meta_weights: Dict[str, float] = {}
@@ -137,6 +148,22 @@ class StackingConsensusModel(BaseAIModel):
         # Fit meta-learner on out-of-fold validation set
         X_meta = oof_preds[oof_mask]
         y_meta = y.iloc[oof_mask]
+
+        if self.blend_mode and len(X_meta) >= 20:
+            # Honest out-of-fold reliability of the fixed blend that is actually used.
+            w = self.BLEND_WEIGHTS
+            blend = w["rf"] * X_meta[:, 0:3] + w["gb"] * X_meta[:, 3:6] + w["lr"] * X_meta[:, 6:9]
+            blend = blend / np.clip(blend.sum(axis=1, keepdims=True), 1e-9, None)
+            label_map = {-1: 0, 0: 1, 1: 2}
+            y_idx = np.array([label_map.get(val, 1) for val in y_meta])
+            onehot = np.zeros_like(blend)
+            onehot[np.arange(len(y_idx)), y_idx] = 1.0
+            self.oof_brier_score = float(round(np.mean(np.sum((blend - onehot) ** 2, axis=1)), 4))
+            self.oof_ece = compute_expected_calibration_error(y_meta.values, blend)
+            self.meta_weights = dict(w)
+            self.is_meta_fitted = False
+            self.oof_metrics_ready = True
+            return self
 
         if len(X_meta) >= 20 and len(np.unique(y_meta)) >= 2:
             try:
@@ -327,8 +354,8 @@ class StackingConsensusModel(BaseAIModel):
             "oof_ece": self.oof_ece,
             # Names the API schema exposes (the engine used to emit only the oof_* names, so the
             # API returned null and the validation panel showed made-up defaults).
-            "brier_score": self.oof_brier_score if self.is_meta_fitted else None,
-            "expected_calibration_error": self.oof_ece if self.is_meta_fitted else None,
+            "brier_score": self.oof_brier_score if (self.is_meta_fitted or self.oof_metrics_ready) else None,
+            "expected_calibration_error": self.oof_ece if (self.is_meta_fitted or self.oof_metrics_ready) else None,
         }
 
     def get_feature_importances(self) -> Dict[str, float]:
