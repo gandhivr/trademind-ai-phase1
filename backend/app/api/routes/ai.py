@@ -98,12 +98,12 @@ async def get_stock_analysis(
         current_price=res.get("current_price"),
         horizon=res.get("horizon", horizon),
         candle_count=res.get("candle_count", 0),
-        indicators=res.get("indicators"),
-        regime=res.get("regime"),
-        prediction=res.get("prediction"),
-        risk=res.get("risk"),
-        signal=res.get("signal_data"),
-        explainability=res.get("explainability"),
+        indicators=res.get("indicators") or None,
+        regime=res.get("regime") or None,
+        prediction=res.get("prediction") or None,
+        risk=res.get("risk") or None,
+        signal=res.get("signal_data") or None,
+        explainability=res.get("explainability") or None,
     )
 
 

@@ -194,7 +194,19 @@ class AIService:
 
         # 2. Fetch ~2.5 years of daily candles. A longer history gives the models many more
         # labelled training samples (220 days left under 150 after indicator warm-up).
-        df, data_status = await self._fetch_candle_dataframe(ex, sym, interval="1d", days=900)
+        # A BSE listing of a company that also trades on NSE is priced from its NSE twin (same ISIN):
+        # the feed has thin or stale history for many .BO tickers but full history for the NSE one.
+        fetch_ex, fetch_sym = ex, sym
+        if ex == "BSE" and stock_record.isin:
+            twin = (
+                await self.db.execute(
+                    select(Stock).where(Stock.exchange == "NSE", Stock.isin == stock_record.isin)
+                    .order_by(Stock.listing_status.asc())
+                )
+            ).scalars().first()
+            if twin:
+                fetch_ex, fetch_sym = "NSE", twin.symbol.upper()
+        df, data_status = await self._fetch_candle_dataframe(fetch_ex, fetch_sym, interval="1d", days=900)
 
         # 3. Run Quantitative AI Pipeline.
         # CPU-heavy (scikit-learn): run it off the event loop, one at a time. Running it inline
