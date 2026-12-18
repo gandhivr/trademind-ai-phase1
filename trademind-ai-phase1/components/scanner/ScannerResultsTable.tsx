@@ -21,7 +21,7 @@ function timeAgoFrom(iso?: string | null): string {
 export function ScannerResultsTable() {
   const [selectedFilter, setSelectedFilter] = useState<ScannerCategory>("all");
   const { setSelectedStockBySymbol } = useMarketStore();
-  const { signals, loading, failed, refresh } = useMarketSignals({ withSetup: true, limit: 200 });
+  const { signals, loading, failed, refresh } = useMarketSignals({ withSetup: true, limit: 200, exchange: "NSE", minMarketCap: 1e11 });
   const [isScanning, setIsScanning] = useState(false);
 
   // Live quotes only supply the current price/change; the setups themselves come from the real model.

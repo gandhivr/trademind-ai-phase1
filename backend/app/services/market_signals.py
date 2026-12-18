@@ -135,6 +135,31 @@ async def _load_snapshot() -> Dict[str, Dict[str, Any]]:
     return _SNAP["data"]
 
 
+BEARISH_TAGS = ("Bearish Breakdown", "Death Cross")
+BULLISH_TAGS = ("EMA Bullish Cross", "Golden Cross", "RSI Momentum")
+
+
+def normalize_signal(r: Dict[str, Any]) -> Dict[str, Any]:
+    """If the model direction contradicts the indicator setups, do not present a confident Buy/Sell."""
+    setups = r.get("setups") or []
+    d = r.get("direction")
+    conflict = (d == "UP" and any(t in setups for t in BEARISH_TAGS)) or (d == "DOWN" and any(t in setups for t in BULLISH_TAGS))
+    if conflict:
+        r = dict(r)
+        r["signal"] = "Neutral"
+        r["reliability"] = "LOW"
+        r["conflict"] = True
+    return r
+
+
+async def _market_caps() -> Dict[str, float]:
+    from app.services import fundamentals_service as fs
+
+    await fs._snapshot_lookup("NSE", "TCS")  # makes sure the fundamentals snapshot is loaded
+    stocks = ((fs._SNAPSHOT.get("data") or {}).get("stocks")) or {}
+    return {k: v.get("market_cap") for k, v in stocks.items() if v.get("market_cap")}
+
+
 async def query_signals(
     universe,
     horizon: str = "5d",
@@ -146,6 +171,7 @@ async def query_signals(
     sort: str = "confidence",
     limit: int = 60,
     with_setup: bool = False,
+    min_market_cap: float = 0,
 ) -> Dict[str, Any]:
     """Merge the daily all-stock snapshot with fresher live analyses and filter/sort/limit server-side."""
     merged: Dict[str, Dict[str, Any]] = {}
@@ -154,8 +180,18 @@ async def query_signals(
     for sig in await get_cached_signals(universe, horizon):  # fresher where available
         merged[f"{sig['exchange']}:{sig['symbol']}"] = sig
 
-    rows = list(merged.values())
+    caps = await _market_caps()
+    rows = []
+    for key, r in merged.items():
+        r = normalize_signal(r)
+        mc = caps.get(key) or caps.get(f"NSE:{r.get('symbol')}")
+        if mc:
+            r = dict(r)
+            r["market_cap"] = mc
+        rows.append(r)
     total = len(rows)
+    if min_market_cap:
+        rows = [r for r in rows if (r.get("market_cap") or 0) >= min_market_cap]
     if symbols:
         wanted = {x.upper() for x in symbols}
         rows = [r for r in rows if (r.get("symbol") or "").upper() in wanted]

@@ -507,6 +507,8 @@ export interface MarketSignal {
   risk_reward?: number | null;
   atr_percent?: number | null;
   as_of?: string | null;
+  market_cap?: number | null;
+  conflict?: boolean;
 }
 
 export interface SignalQuery {
@@ -517,6 +519,8 @@ export interface SignalQuery {
   withSetup?: boolean;
   sort?: "confidence" | "rvol";
   limit?: number;
+  exchange?: "NSE" | "BSE";
+  minMarketCap?: number;
 }
 
 /** Real model signals for every analysed stock (filtering/sorting happens on the server). */
@@ -530,6 +534,8 @@ export async function getMarketSignals(
     if (q.minConfidence) p.set("min_confidence", String(q.minConfidence));
     if (q.withSetup) p.set("with_setup", "true");
     if (q.sort) p.set("sort", q.sort);
+    if (q.exchange) p.set("exchange", q.exchange);
+    if (q.minMarketCap) p.set("min_market_cap", String(q.minMarketCap));
     const res = await fetch(`${API_BASE}/ai/market-signals?${p.toString()}`, { cache: "no-store" });
     if (!res.ok) return null;
     return await res.json();

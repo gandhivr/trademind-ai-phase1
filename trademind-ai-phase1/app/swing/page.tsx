@@ -10,7 +10,7 @@ import { formatPrice } from "@/lib/formatters";
 import { quoteKey, useLiveQuotes } from "@/lib/livePriceAgent";
 
 export default function SwingTradingPage() {
-  const { signals, universeSize, loading, failed } = useMarketSignals({ direction: "UP", minConfidence: 45, limit: 60 });
+  const { signals, universeSize, loading, failed } = useMarketSignals({ direction: "UP", minConfidence: 45, limit: 60, exchange: "NSE", minMarketCap: 1e11 });
   const { setSelectedStockBySymbol } = useMarketStore();
 
   // Swing candidates: the model leans UP with at least moderate confidence. Nothing here is invented.
@@ -48,7 +48,7 @@ export default function SwingTradingPage() {
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Swing Trading Studio</h1>
         <p className="text-xs sm:text-sm text-slate-400 mt-1">
-          Stocks (out of every analysed NSE/BSE name) where the AI model leans up over the next 5 trading days with 45%+ confidence, strongest first, with its own stop-loss and target levels.
+          Stocks (large companies above about ₹10,000 crore market cap, where the model was tested) where the AI model leans up over the next 5 trading days with 45%+ confidence, strongest first, with its own stop-loss and target levels.
         </p>
       </div>
 

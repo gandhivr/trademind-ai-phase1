@@ -176,13 +176,14 @@ async def get_market_signals(
     sort: str = Query("confidence", pattern="^(confidence|rvol)$"),
     limit: int = Query(60, ge=1, le=500),
     with_setup: bool = Query(False),
+    min_market_cap: float = Query(0, ge=0, description="Minimum market cap in INR"),
 ):
     """Real model signals for every analysed stock (daily all-stock snapshot + fresher live analyses)."""
     from app.services.analysis_warmer import WARM_UNIVERSE
     from app.services.market_signals import query_signals
 
     syms = [x.strip() for x in symbols.split(",") if x.strip()][:200] if symbols else None
-    res = await query_signals(WARM_UNIVERSE, horizon, syms, exchange, direction, min_confidence, setup, sort, limit, with_setup)
+    res = await query_signals(WARM_UNIVERSE, horizon, syms, exchange, direction, min_confidence, setup, sort, limit, with_setup, min_market_cap)
     return {
         "count": res["matches"],
         "total_analysed": res["total_analysed"],
