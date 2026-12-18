@@ -10,7 +10,7 @@ import json
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 import uuid
-from sqlalchemy import desc, or_, select
+from sqlalchemy import case, desc, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.redis import cache_service
@@ -417,8 +417,10 @@ class MarketDataService:
                 Stock.bse_scrip_code == sym_upper,
             )
         )
+        # Prefer an exact symbol match; never fail when both a symbol and a scrip-code row match.
+        stmt = stmt.order_by(case((Stock.symbol == sym_upper, 0), else_=1))
         res = await self.db.execute(stmt)
-        stock = res.scalar_one_or_none()
+        stock = res.scalars().first()
         if stock:
             return stock
 
