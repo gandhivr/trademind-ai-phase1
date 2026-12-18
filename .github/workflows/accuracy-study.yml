@@ -1,0 +1,55 @@
+name: Accuracy study
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r backend/requirements.txt yfinance
+      - run: python scripts/accuracy_study.py shard ${{ matrix.shard }} 6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s-${{ matrix.shard }}
+          path: study_parts/s${{ matrix.shard }}.json
+
+  report:
+    needs: study
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r backend/requirements.txt yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          path: all_parts
+          pattern: s-*
+          merge-multiple: true
+      - run: python scripts/accuracy_study.py merge all_parts
+      - name: Publish
+        run: |
+          git config user.name "study-bot"; git config user.email "study-bot@users.noreply.github.com"
+          cp accuracy_study.json /tmp/a.json
+          git checkout --orphan accuracy-results
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp /tmp/a.json accuracy_study.json
+          git add accuracy_study.json
+          git commit -m "Accuracy study $(date -u +%F)"
+          git push --force origin accuracy-results
