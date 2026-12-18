@@ -10,7 +10,6 @@ import {
   Gauge,
   History,
   Landmark,
-  Scale,
   Loader2,
   Newspaper,
   RefreshCw,
