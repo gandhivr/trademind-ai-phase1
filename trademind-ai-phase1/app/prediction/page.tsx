@@ -6,7 +6,6 @@ import { getStockPrediction } from "@/lib/mock-stocks-data";
 import { PredictionHeader } from "@/components/prediction/PredictionHeader";
 import { PredictionOverview } from "@/components/prediction/PredictionOverview";
 import { AIExplanationCard } from "@/components/prediction/AIExplanationCard";
-import { TechnicalSummary } from "@/components/prediction/TechnicalSummary";
 import { RiskRewardCard } from "@/components/common/RiskRewardCard";
 import { CandlestickChart } from "@/components/common/CandlestickChart";
 import { OrderModal } from "@/components/portfolio/OrderModal";
@@ -87,7 +86,10 @@ export default function PredictionStudioPage() {
 
   // Generate dynamic prediction model for selected stock & horizon, merging Phase 5 backend AI
   const prediction = useMemo(() => {
-    const base = getStockPrediction(selectedStock, horizon);
+    // Use the best real price available: live quote, else the backend's current price.
+    const realPrice =
+      selectedStock.ltp > 0 ? selectedStock.ltp : aiAnalysis?.current_price && aiAnalysis.current_price > 0 ? aiAnalysis.current_price : 0;
+    const base = getStockPrediction({ ...selectedStock, ltp: realPrice }, horizon);
     if (!aiAnalysis || !aiAnalysis.prediction) return base;
 
     const p = aiAnalysis.prediction;
@@ -100,7 +102,7 @@ export default function PredictionStudioPage() {
         low: p.target_range.low,
         high: p.target_range.high,
         target: Math.round(((p.target_range.low + p.target_range.high) / 2) * 100) / 100,
-        median: selectedStock.ltp,
+        median: realPrice,
       },
       probabilities: {
         up: Math.round(p.probabilities.up * 100),
@@ -126,6 +128,20 @@ export default function PredictionStudioPage() {
       },
     };
   }, [selectedStock, horizon, aiAnalysis]);
+
+  // Forecast sections are only shown when they come from real model output and a real price.
+  // Otherwise the page would fall back to hardcoded demo numbers (or ₹0 / NaN).
+  const hasRealForecast =
+    !!aiAnalysis?.prediction &&
+    Number.isFinite(prediction.currentPrice) &&
+    prediction.currentPrice > 0 &&
+    Number.isFinite(prediction.forecastRange.low) &&
+    Number.isFinite(prediction.forecastRange.high);
+  const unavailableMessage =
+    aiAnalysis?.message ||
+    (aiAnalysis
+      ? `AI forecast is ${aiAnalysis.status.toLowerCase().replace("_", " ")} for this stock and horizon.`
+      : "Waiting for live price and AI model output. If this does not load, the backend may be offline or waking up.");
 
   // No synthetic fallback candles: an empty chart is shown when genuine history is unavailable.
   // Today's daily bar follows the live price tick by tick.
@@ -158,8 +174,17 @@ export default function PredictionStudioPage() {
         }
       />
 
-      {/* Primary Forecast Metrics: Price Range, Probabilities & Confidence */}
-      <PredictionOverview prediction={prediction} />
+      {hasRealForecast ? (
+        <PredictionOverview prediction={prediction} />
+      ) : (
+        <div className="p-5 rounded-2xl bg-[#090F1C] border border-slate-800/80 flex items-start gap-3 text-xs text-slate-400">
+          <Info size={18} className="text-amber-400 shrink-0 mt-0.5" />
+          <div>
+            <strong className="text-slate-200 block mb-0.5">Forecast unavailable for {selectedStock.symbol}</strong>
+            {unavailableMessage}
+          </div>
+        </div>
+      )}
 
       {/* Main Interactive Candlestick Chart with AI Overlays */}
       <div className="space-y-2">
@@ -207,28 +232,29 @@ export default function PredictionStudioPage() {
           levels={prediction.levels}
           height={480}
           showVolume={true}
-          showLevels={true}
+          showLevels={hasRealForecast}
           selectedTimeframe={selectedTimeframe}
           onTimeframeChange={(tf) => setSelectedTimeframe(tf)}
         />
       </div>
 
-      {/* Execution Target Zones & Risk-Reward Ratio */}
-      <RiskRewardCard
-        currentPrice={selectedStock.ltp}
-        entryZone={prediction.levels.entryZone}
-        stopLoss={prediction.levels.stopLoss}
-        target1={prediction.levels.target1}
-        target2={prediction.levels.target2}
-        target3={prediction.levels.target3}
-        riskRewardRatio={prediction.levels.riskRewardRatio}
-      />
+      {hasRealForecast && (
+        <>
+          {/* Execution Target Zones & Risk-Reward Ratio */}
+          <RiskRewardCard
+            currentPrice={prediction.currentPrice}
+            entryZone={prediction.levels.entryZone}
+            stopLoss={prediction.levels.stopLoss}
+            target1={prediction.levels.target1}
+            target2={prediction.levels.target2}
+            target3={prediction.levels.target3}
+            riskRewardRatio={prediction.levels.riskRewardRatio}
+          />
 
-      {/* Multi-Indicator Technical Summary */}
-      <TechnicalSummary prediction={prediction} />
-
-      {/* AI Deep Factor Explanation */}
-      <AIExplanationCard prediction={prediction} />
+          {/* AI Deep Factor Explanation */}
+          <AIExplanationCard prediction={prediction} />
+        </>
+      )}
 
       {/* Phase 5.1 Walk-Forward Multi-Model Validation & Calibration Engine */}
       <ModelValidationComparison
