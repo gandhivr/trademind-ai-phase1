@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,6 +11,7 @@ from app.models.base import Base
 
 
 from app.services.alert_scheduler import alert_scheduler
+from app.services.stock_master.bootstrap import ensure_stock_catalog
 from app.services.analysis_warmer import analysis_warmer
 from app.services.market_data.live_price_agent import live_price_agent
 
@@ -37,6 +39,9 @@ async def lifespan(app: FastAPI):
 
     # Pre-compute forecasts for popular stocks so pages open instantly
     await analysis_warmer.start()
+
+    # Full NSE + BSE stock catalog (so any listed stock can be analysed on demand)
+    app.state.catalog_task = asyncio.create_task(ensure_stock_catalog())
 
     yield
 
