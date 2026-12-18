@@ -14,17 +14,13 @@ from app.db.session import AsyncSessionLocal
 
 logger = logging.getLogger(__name__)
 
-WARM_UNIVERSE: List[Tuple[str, str]] = [
-    ("NSE", "COCHINSHIP"),
-    ("NSE", "RELIANCE"),
-    ("NSE", "TCS"),
-    ("NSE", "HDFCBANK"),
-    ("NSE", "INFY"),
-    ("NSE", "ICICIBANK"),
-]
+WARM_UNIVERSE: List[Tuple[str, str]] = [("NSE", s) for s in (
+    "COCHINSHIP", "RELIANCE", "TCS", "HDFCBANK", "INFY", "ICICIBANK", "BHARTIARTL", "SBIN", "ITC", "LT",
+    "KOTAKBANK", "AXISBANK", "MARUTI", "SUNPHARMA", "TITAN", "BAJFINANCE", "HAL", "BEL", "NTPC", "TATASTEEL",
+)]
 WARM_HORIZON = "5d"
 FIRST_RUN_DELAY_SECONDS = 90          # let the server finish starting and answer health checks
-PAUSE_BETWEEN_STOCKS_SECONDS = 20     # leave CPU free for real user requests
+PAUSE_BETWEEN_STOCKS_SECONDS = 15     # leave CPU free for real user requests
 CYCLE_SECONDS = 50 * 60               # cache lives 60 min, refresh slightly before it expires
 
 

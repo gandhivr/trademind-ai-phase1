@@ -165,6 +165,23 @@ async def get_stock_indicators(
     }
 
 
+@router.get("/market-signals")
+async def get_market_signals(horizon: str = Query("5d", pattern="^(1d|5d|10d|20d)$")):
+    """Instant feed of real model signals for the warmed stock universe (cached analyses only)."""
+    from app.services.analysis_warmer import WARM_UNIVERSE
+    from app.services.market_signals import get_cached_signals
+
+    signals = await get_cached_signals(WARM_UNIVERSE, horizon)
+    return {
+        "count": len(signals),
+        "universe_size": len(WARM_UNIVERSE),
+        "horizon": horizon,
+        "signals": signals,
+        "note": "Only stocks whose analysis is currently warm are listed; the rest appear as the background job reaches them.",
+        "timestamp": datetime.utcnow().isoformat(),
+    }
+
+
 @router.get("/signals")
 async def get_universe_signals(
     db: AsyncSession = Depends(get_db),
