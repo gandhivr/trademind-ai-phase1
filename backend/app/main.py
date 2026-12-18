@@ -90,13 +90,15 @@ app.add_middleware(
 @app.exception_handler(Exception)
 async def generic_exception_handler(request: Request, exc: Exception):
     """Prevents raw stack traces and credentials from ever being leaked in API responses."""
-    # Log the exception internally
+    import logging
+
+    logging.getLogger("trademind.errors").error("Unhandled error on %s", request.url.path, exc_info=exc)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
             "success": False,
             "message": "An internal server error occurred while processing the financial transaction.",
-            "detail": str(exc) if settings.DEBUG else None,
+            "detail": str(exc) if settings.DEBUG else type(exc).__name__,
         },
     )
 
