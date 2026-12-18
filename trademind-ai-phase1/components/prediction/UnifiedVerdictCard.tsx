@@ -103,7 +103,8 @@ export function UnifiedVerdictCard({ exchange, symbol, horizon = "5d" }: Unified
         <Loader2 size={18} className="animate-spin text-blue-400" />
         <span>
           Building the TradeMind verdict for <strong className="text-slate-200">{symbol}</strong>: AI model,
-          chart signals, price history, backtest, live news and market regime...
+          chart signals, price history, backtest, live news and market regime...{" "}
+          <span className="text-slate-500">The first analysis of a stock trains the model live and can take 1-2 minutes; repeat views are instant.</span>
         </span>
       </div>
     );
