@@ -46,10 +46,10 @@ export function ModelValidationComparison({ exchange, symbol, horizon, predictio
     };
   }, [exchange, symbol, horizon]);
 
-  const reliability = prediction?.reliability_status || 'AVAILABLE';
-  const disagreement = prediction?.model_disagreement !== undefined ? prediction.model_disagreement : 0.0;
-  const oofBrier = prediction?.oof_brier_score;
-  const oofEce = prediction?.oof_ece;
+  const reliability = prediction?.reliability_status || 'PENDING';
+  const disagreement: number | null = typeof prediction?.model_disagreement === 'number' ? prediction.model_disagreement : null;
+  const oofBrier = prediction?.brier_score ?? prediction?.oof_brier_score;
+  const oofEce = prediction?.expected_calibration_error ?? prediction?.oof_ece;
   const metaWeights = prediction?.meta_weights;
 
   const getReliabilityBadge = (status: string) => {
@@ -127,10 +127,10 @@ export function ModelValidationComparison({ exchange, symbol, horizon, predictio
             <span>Model Disagreement</span>
           </div>
           <div className="text-lg font-bold font-mono text-slate-100 mt-1">
-            {disagreement.toFixed(3)}
+            {disagreement !== null ? disagreement.toFixed(3) : 'N/A'}
           </div>
           <div className="text-[10px] text-slate-400 mt-0.5">
-            {disagreement > 0.35 ? 'High divergence (>0.35)' : 'Acceptable alignment'}
+            {disagreement === null ? 'Not computed' : disagreement > 0.35 ? 'High divergence (>0.35)' : 'Acceptable alignment'}
           </div>
         </div>
 
@@ -140,7 +140,7 @@ export function ModelValidationComparison({ exchange, symbol, horizon, predictio
             <span>Expected Calib. Error (ECE)</span>
           </div>
           <div className="text-lg font-bold font-mono text-emerald-400 mt-1">
-            {oofEce !== undefined && oofEce !== null ? `${(oofEce * 100).toFixed(2)}%` : '6.19%'}
+            {oofEce !== undefined && oofEce !== null ? `${(oofEce * 100).toFixed(2)}%` : 'N/A'}
           </div>
           <div className="text-[10px] text-slate-400 mt-0.5">
             Probability reliability metric
@@ -153,10 +153,10 @@ export function ModelValidationComparison({ exchange, symbol, horizon, predictio
             <span>OOF Brier Score</span>
           </div>
           <div className="text-lg font-bold font-mono text-purple-400 mt-1">
-            {oofBrier !== undefined && oofBrier !== null ? oofBrier.toFixed(4) : '0.6707'}
+            {oofBrier !== undefined && oofBrier !== null ? oofBrier.toFixed(4) : 'N/A'}
           </div>
           <div className="text-[10px] text-slate-400 mt-0.5">
-            Lower is better (0.0 = perfect)
+            Lower is better. A model with no skill scores about 0.667 (3 classes)
           </div>
         </div>
 
@@ -166,15 +166,31 @@ export function ModelValidationComparison({ exchange, symbol, horizon, predictio
             <span>Stacking Consensus Blend</span>
           </div>
           <div className="text-xs font-mono text-slate-200 mt-1.5 flex gap-2">
-            <span>RF: <strong className="text-cyan-400">{metaWeights ? `${Math.round(metaWeights.rf * 100)}%` : '35%'}</strong></span>
-            <span>GB: <strong className="text-cyan-400">{metaWeights ? `${Math.round(metaWeights.gb * 100)}%` : '23%'}</strong></span>
-            <span>LR: <strong className="text-cyan-400">{metaWeights ? `${Math.round(metaWeights.lr * 100)}%` : '42%'}</strong></span>
+            <span>RF: <strong className="text-cyan-400">{metaWeights ? `${Math.round(metaWeights.rf * 100)}%` : 'N/A'}</strong></span>
+            <span>GB: <strong className="text-cyan-400">{metaWeights ? `${Math.round(metaWeights.gb * 100)}%` : 'N/A'}</strong></span>
+            <span>LR: <strong className="text-cyan-400">{metaWeights ? `${Math.round(metaWeights.lr * 100)}%` : 'N/A'}</strong></span>
           </div>
           <div className="text-[10px] text-slate-400 mt-1">
             Meta-learner dynamic weights
           </div>
         </div>
       </div>
+
+      {/* Plain-language result: does the model beat a simple baseline on unseen data? */}
+      {data?.models && data.models.length > 0 && (() => {
+        const base = data.models.find((m) => m.model_name === 'NaiveBaseline' || m.model_name.toLowerCase().includes('naive'));
+        const main = data.models.find((m) => m.model_name === 'StackingConsensusModel');
+        if (!base || !main || typeof base.brier_score !== 'number' || typeof main.brier_score !== 'number') return null;
+        const better = main.brier_score < base.brier_score - 0.005;
+        const accEdge = (main.accuracy - base.accuracy) * 100;
+        return (
+          <div className={`p-3 rounded-lg border text-xs leading-relaxed ${better ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200' : 'bg-amber-500/10 border-amber-500/25 text-amber-200'}`}>
+            <strong>{better ? 'Model beats the simple baseline on unseen data.' : 'Model does NOT clearly beat the simple baseline on unseen data.'}</strong>{' '}
+            On {data.test_samples ?? data.sample_size} test days the main model scored Brier {main.brier_score.toFixed(3)} vs {base.brier_score.toFixed(3)} for the baseline, with accuracy {accEdge >= 0 ? '+' : ''}{accEdge.toFixed(1)} points {accEdge >= 0 ? 'above' : 'below'} it.
+            {better ? ' This is one stock and one period, so it is not a guarantee.' : ' Treat this forecast as low value for this stock.'}
+          </div>
+        );
+      })()}
 
       {/* Model Comparison Table */}
       <div className="space-y-2">
@@ -272,7 +288,7 @@ export function ModelValidationComparison({ exchange, symbol, horizon, predictio
               ) : (
                 <tr>
                   <td colSpan={8} className="py-4 text-center text-slate-500 font-sans">
-                    {loading ? 'Evaluating models across historical dataset...' : 'Model comparison metrics ready.'}
+                    {loading ? 'Evaluating models on past data (first run can take about a minute)...' : 'Model comparison is not available right now. Try again in a moment.'}
                   </td>
                 </tr>
               )}

@@ -325,6 +325,10 @@ class StackingConsensusModel(BaseAIModel):
             "meta_weights": self.meta_weights,
             "oof_brier_score": self.oof_brier_score,
             "oof_ece": self.oof_ece,
+            # Names the API schema exposes (the engine used to emit only the oof_* names, so the
+            # API returned null and the validation panel showed made-up defaults).
+            "brier_score": self.oof_brier_score if self.is_meta_fitted else None,
+            "expected_calibration_error": self.oof_ece if self.is_meta_fitted else None,
         }
 
     def get_feature_importances(self) -> Dict[str, float]:

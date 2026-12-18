@@ -439,76 +439,95 @@ async def get_models_comparison(
     from app.ai_engine.model_evaluation import compute_evaluation_metrics
     from app.ai_engine.config import HORIZON_DAYS
 
+    import asyncio
+    import json as _json
+    from app.core.redis import cache_service
+    from app.services.ai_service import _ANALYSIS_LOCK
+
+    cache_key = f"ai:comparison:{exchange.upper()}:{symbol.upper()}:{horizon}"
+    cached = await cache_service.get(cache_key)
+    if cached:
+        try:
+            return ModelComparisonResponse(**_json.loads(cached))
+        except Exception:
+            pass
+
     service = AIService(db=db)
-    df, _ = await service._fetch_candle_dataframe(exchange, symbol, interval="1d", days=365)
+    df, _ = await service._fetch_candle_dataframe(exchange, symbol, interval="1d", days=900)
     if df.empty or len(df) < 50:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Insufficient candles for {symbol} to run multi-model evaluation.",
         )
 
-    X = extract_features(df)
-    ret_series, y = create_target_labels(df, horizon=horizon)
-    clean_mask = ~y.isna()
-    X_clean = X.loc[clean_mask].reset_index(drop=True)
-    y_clean = y.loc[clean_mask].reset_index(drop=True).astype(int)
-    ret_clean = ret_series.loc[clean_mask].reset_index(drop=True).values
+    def _evaluate():
+        X = extract_features(df)
+        ret_series, y = create_target_labels(df, horizon=horizon)
+        clean_mask = ~y.isna()
+        X_clean = X.loc[clean_mask].reset_index(drop=True)
+        y_clean = y.loc[clean_mask].reset_index(drop=True).astype(int)
+        ret_clean = ret_series.loc[clean_mask].reset_index(drop=True).values
 
-    n = len(X_clean)
-    train_n = int(n * 0.70)
-    embargo = HORIZON_DAYS.get(horizon, 5)
+        n = len(X_clean)
+        train_n = int(n * 0.70)
+        embargo = HORIZON_DAYS.get(horizon, 5)
 
-    X_train = X_clean.iloc[: train_n - embargo]
-    y_train = y_clean.iloc[: train_n - embargo]
-    X_test = X_clean.iloc[train_n:]
-    y_test = y_clean.iloc[train_n:].values
-    ret_test = ret_clean[train_n:]
+        X_train = X_clean.iloc[: train_n - embargo]
+        y_train = y_clean.iloc[: train_n - embargo]
+        X_test = X_clean.iloc[train_n:]
+        y_test = y_clean.iloc[train_n:].values
+        ret_test = ret_clean[train_n:]
 
-    model_instances = [
-        NaiveBaselineModel(horizon=horizon),
-        LogisticRegressionModel(horizon=horizon),
-        RandomForestPredictionModel(horizon=horizon),
-        GradientBoostingPredictionModel(horizon=horizon),
-        TradeMindEnsembleModel(horizon=horizon),
-        StackingConsensusModel(horizon=horizon),
-    ]
+        model_instances = [
+            NaiveBaselineModel(horizon=horizon),
+            LogisticRegressionModel(horizon=horizon),
+            RandomForestPredictionModel(horizon=horizon),
+            GradientBoostingPredictionModel(horizon=horizon),
+            TradeMindEnsembleModel(horizon=horizon),
+            StackingConsensusModel(horizon=horizon),
+        ]
 
-    results = []
-    for m in model_instances:
-        if isinstance(m, StackingConsensusModel):
-            m.fit_out_of_fold(X_train, y_train)
-        else:
-            m.fit(X_train, y_train)
+        results = []
+        for m in model_instances:
+            if isinstance(m, StackingConsensusModel):
+                m.fit_out_of_fold(X_train, y_train)
+            else:
+                m.fit(X_train, y_train)
 
-        preds = m.predict(X_test)
-        probas = m.predict_proba(X_test)
-        met = compute_evaluation_metrics(
-            y_true=y_test,
-            y_pred=preds,
-            y_proba=probas,
-            actual_returns=ret_test,
-        )
-        met["model_name"] = m.model_name
-        results.append(met)
+            preds = m.predict(X_test)
+            probas = m.predict_proba(X_test)
+            met = compute_evaluation_metrics(
+                y_true=y_test,
+                y_pred=preds,
+                y_proba=probas,
+                actual_returns=ret_test,
+            )
+            met["model_name"] = m.model_name
+            results.append(met)
+        return results, train_n, embargo, len(X_train), len(X_test)
+
+    # CPU-heavy scikit-learn work: off the event loop, one at a time (keeps /health responsive).
+    async with _ANALYSIS_LOCK:
+        results, train_n, embargo, n_train, n_test = await asyncio.to_thread(_evaluate)
 
     best_f1_model = max(results, key=lambda x: x.get("f1_macro", 0))["model_name"]
     best_brier_model = min(results, key=lambda x: x.get("brier_score", 999))["model_name"]
 
     start_date = str(df["timestamp"].iloc[0].date())
     end_date = str(df["timestamp"].iloc[-1].date())
-    
+
     train_start = str(df["timestamp"].iloc[0].date())
     train_end = str(df["timestamp"].iloc[train_n - embargo - 1].date()) if train_n - embargo > 0 else train_start
     test_start = str(df["timestamp"].iloc[train_n].date()) if train_n < len(df) else end_date
     test_end = str(df["timestamp"].iloc[-1].date())
 
-    return ModelComparisonResponse(
+    response = ModelComparisonResponse(
         symbol=symbol.upper(),
         exchange=exchange.upper(),
         horizon=horizon,
-        sample_size=len(X_test),
-        train_samples=len(X_train),
-        test_samples=len(X_test),
+        sample_size=n_test,
+        train_samples=n_train,
+        test_samples=n_test,
         date_range={"start": start_date, "end": end_date},
         train_date_range={"start": train_start, "end": train_end},
         test_date_range={"start": test_start, "end": test_end},
@@ -517,3 +536,8 @@ async def get_models_comparison(
         best_model_by_brier=best_brier_model,
         timestamp=datetime.utcnow(),
     )
+    try:
+        await cache_service.set(cache_key, response.model_dump_json(), 6 * 3600)
+    except Exception:
+        pass
+    return response
