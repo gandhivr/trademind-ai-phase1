@@ -17,7 +17,7 @@ export function Tabs({ tabs, activeTab, onChange, className, size = "md" }: Tabs
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-1 p-1 bg-[#090F1C] border border-slate-800/80 rounded-lg select-none",
+        "inline-flex items-center gap-1 p-1 bg-[#090F1C] border border-slate-800/80 rounded-lg select-none max-w-full overflow-x-auto",
         className
       )}
     >
@@ -29,7 +29,7 @@ export function Tabs({ tabs, activeTab, onChange, className, size = "md" }: Tabs
             key={tab.id}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "flex items-center gap-1.5 font-medium rounded transition-all duration-150 cursor-pointer",
+              "flex items-center gap-1.5 font-medium rounded transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0",
               isSm ? "px-2.5 py-1 text-xs" : "px-3.5 py-1.5 text-xs",
               isActive
                 ? "bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-sm"

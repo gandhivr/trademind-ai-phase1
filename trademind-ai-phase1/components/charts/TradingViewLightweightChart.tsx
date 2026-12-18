@@ -61,6 +61,14 @@ export function TradingViewLightweightChart({
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const [showOverlays, setShowOverlays] = useState(showLevels);
+  // Shorter chart on phones so it fits the screen and the page can still scroll.
+  const [chartHeight, setChartHeight] = useState(height);
+  useEffect(() => {
+    const apply = () => setChartHeight(window.innerWidth < 640 ? Math.min(height, 320) : height);
+    apply();
+    window.addEventListener("resize", apply);
+    return () => window.removeEventListener("resize", apply);
+  }, [height]);
   const [legendData, setLegendData] = useState<{
     time?: string;
     open?: number;
@@ -84,7 +92,8 @@ export function TradingViewLightweightChart({
     // Create Chart
     const chart = createChart(container, {
       width: container.clientWidth || 600,
-      height: height,
+      height: chartHeight,
+      handleScroll: { vertTouchDrag: false },
       layout: {
         background: { type: ColorType.Solid, color: "#080E1B" },
         textColor: "#7E8FA6",
@@ -299,7 +308,7 @@ export function TradingViewLightweightChart({
         chartRef.current = null;
       }
     };
-  }, [candles, levels, height, showVolume, showOverlays]);
+  }, [candles, levels, chartHeight, showVolume, showOverlays]);
 
   const timeframes = ["5m", "15m", "1h", "1D", "1W", "1M"];
 
@@ -309,9 +318,9 @@ export function TradingViewLightweightChart({
   return (
     <div className={cn("relative w-full rounded-xl bg-[#080E1B] border border-slate-800/80 overflow-hidden", className)}>
       {/* Chart Toolbar */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-800/70 bg-[#0A101E]/60 text-xs">
-        <div className="flex items-center gap-1">
-          <span className="text-[11px] font-mono text-slate-400 mr-2 uppercase tracking-wider">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-3.5 py-2.5 border-b border-slate-800/70 bg-[#0A101E]/60 text-xs">
+        <div className="flex items-center gap-1 overflow-x-auto max-w-full">
+          <span className="hidden sm:inline text-[11px] font-mono text-slate-400 mr-2 uppercase tracking-wider">
             Timeframe:
           </span>
           {timeframes.map((tf) => (
@@ -319,7 +328,7 @@ export function TradingViewLightweightChart({
               key={tf}
               onClick={() => onTimeframeChange && onTimeframeChange(tf)}
               className={cn(
-                "px-2 py-0.5 rounded font-mono text-xs transition-colors",
+                "px-2.5 py-1 sm:px-2 sm:py-0.5 rounded font-mono text-xs transition-colors shrink-0",
                 selectedTimeframe === tf
                   ? "bg-blue-600/30 text-blue-300 font-bold border border-blue-500/40"
                   : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
@@ -393,7 +402,14 @@ export function TradingViewLightweightChart({
       )}
 
       {/* Canvas container */}
-      <div ref={chartContainerRef} style={{ height }} className="w-full" />
+      <div className="relative w-full" style={{ height: chartHeight }}>
+        <div ref={chartContainerRef} style={{ height: chartHeight }} className="w-full" />
+        {candles.length === 0 && (
+          <div className="absolute inset-0 flex items-center justify-center px-6 text-center text-xs text-slate-400 font-mono">
+            No price history available for this timeframe yet. If the server was asleep, wait a few seconds and try again.
+          </div>
+        )}
+      </div>
     </div>
   );
 }

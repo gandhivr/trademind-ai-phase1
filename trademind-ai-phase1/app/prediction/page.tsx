@@ -189,8 +189,8 @@ export default function PredictionStudioPage() {
 
       {/* Main Interactive Candlestick Chart with AI Overlays */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <div className="flex items-center gap-2">
               <TrendingUp size={16} className="text-blue-400" />
               <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
