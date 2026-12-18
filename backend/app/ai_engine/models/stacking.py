@@ -95,7 +95,7 @@ class StackingConsensusModel(BaseAIModel):
         self,
         X: pd.DataFrame,
         y: pd.Series,
-        n_splits: int = 4,
+        n_splits: int = 3,
     ) -> "StackingConsensusModel":
         """
         Fits base models and meta-learner strictly on Out-of-Fold cross-validated predictions.

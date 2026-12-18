@@ -318,7 +318,7 @@ export async function getStockVerdict(
   try {
     const res = await fetch(
       `${API_BASE}/ai/verdict/${encodeURIComponent(exchange.toUpperCase())}/${encodeURIComponent(symbol.toUpperCase())}?horizon=${horizon}`,
-      { cache: "no-store", signal: AbortSignal.timeout(45000) }
+      { cache: "no-store", signal: AbortSignal.timeout(150000) }
     );
     if (!res.ok) return null;
     return await res.json();

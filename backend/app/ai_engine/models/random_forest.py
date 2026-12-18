@@ -22,7 +22,7 @@ class RandomForestPredictionModel(BaseAIModel):
     def __init__(
         self,
         horizon: str = "5d",
-        n_estimators: int = 100,
+        n_estimators: int = 40,
         max_depth: int = 5,
         min_samples_leaf: int = 5,
     ) -> None:

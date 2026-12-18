@@ -20,7 +20,7 @@ class GradientBoostingPredictionModel(BaseAIModel):
     def __init__(
         self,
         horizon: str = "5d",
-        max_iter: int = 100,
+        max_iter: int = 60,
         max_depth: int = 4,
         learning_rate: float = 0.05,
     ) -> None:
