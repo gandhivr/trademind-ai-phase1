@@ -11,6 +11,7 @@ import { RiskRewardCard } from "@/components/common/RiskRewardCard";
 import { CandlestickChart } from "@/components/common/CandlestickChart";
 import { OrderModal } from "@/components/portfolio/OrderModal";
 import { PredictionHorizon } from "@/types/prediction";
+import ReliabilityNotice from "@/components/prediction/ReliabilityNotice";
 import { CandleData, DataStatus, Stock } from "@/types/stock";
 import { ShieldAlert, ShoppingCart, Sparkles, TrendingUp, Info } from "lucide-react";
 import { getHistoricalCandles, overlayLiveCandle } from "@/services/marketService";
@@ -186,6 +187,14 @@ export default function PredictionStudioPage() {
           ({ intraday: "1d", swing: "5d", positional: "10d", longterm: "20d" } as Record<string, string>)[horizon] || "5d"
         }
       />
+
+      {hasRealForecast && (
+        <ReliabilityNotice
+          horizon={({ intraday: "1d", swing: "5d", positional: "10d", longterm: "20d" } as Record<string, string>)[horizon] || "5d"}
+          confidencePct={prediction.confidenceScore}
+          signal={prediction.signal}
+        />
+      )}
 
       {hasRealForecast ? (
         <PredictionOverview prediction={prediction} />
