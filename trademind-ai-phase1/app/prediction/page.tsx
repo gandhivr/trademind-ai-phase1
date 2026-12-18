@@ -6,6 +6,7 @@ import { getStockPrediction } from "@/lib/mock-stocks-data";
 import { PredictionHeader } from "@/components/prediction/PredictionHeader";
 import { PredictionOverview } from "@/components/prediction/PredictionOverview";
 import { AIExplanationCard } from "@/components/prediction/AIExplanationCard";
+import { LiveTechnicalSummary } from "@/components/prediction/LiveTechnicalSummary";
 import { RiskRewardCard } from "@/components/common/RiskRewardCard";
 import { CandlestickChart } from "@/components/common/CandlestickChart";
 import { OrderModal } from "@/components/portfolio/OrderModal";
@@ -157,6 +158,17 @@ export default function PredictionStudioPage() {
         </div>
       </div>
 
+      {/* Honest reliability notice from the model itself */}
+      {aiAnalysis && aiAnalysis.status !== "AVAILABLE" && aiAnalysis.prediction && (
+        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-200 text-xs leading-relaxed">
+          <ShieldAlert size={18} className="text-rose-400 shrink-0 mt-0.5" />
+          <div>
+            <strong className="text-rose-100">Low model reliability ({aiAnalysis.status.replace(/_/g, " ").toLowerCase()}).</strong>{" "}
+            The model is not confident in this forecast, so treat it as research only and do not trade on it alone.
+          </div>
+        </div>
+      )}
+
       {/* Stock Selection & Horizon Header */}
       <PredictionHeader
         stock={selectedStock}
@@ -251,6 +263,9 @@ export default function PredictionStudioPage() {
             target3={prediction.levels.target3}
             riskRewardRatio={prediction.levels.riskRewardRatio}
           />
+
+          {/* Real indicator values from the backend (not demo numbers) */}
+          <LiveTechnicalSummary indicators={aiAnalysis?.indicators} price={prediction.currentPrice} />
 
           {/* AI Deep Factor Explanation */}
           <AIExplanationCard prediction={prediction} />
